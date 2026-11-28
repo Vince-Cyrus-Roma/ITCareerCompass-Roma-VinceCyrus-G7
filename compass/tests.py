@@ -179,3 +179,179 @@ class CompassAdminCrudTests(TestCase):
         self.assertEqual(CareerPath.objects.count(), 4)
         self.assertEqual(QuizQuestion.objects.count(), 6)
         self.assertEqual(QuizChoice.objects.count(), 24)
+
+
+class StudentQuizFlowTests(TestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(
+            username="student1", password="StrongPass123!", role=User.Role.STUDENT
+        )
+        self.other_student = User.objects.create_user(
+            username="student2", password="StrongPass123!", role=User.Role.STUDENT
+        )
+        self.admin = User.objects.create_user(
+            username="admin1", password="StrongPass123!", role=User.Role.ADMIN
+        )
+        self.coding = CareerPath.objects.create(name="Coding")
+        self.design = CareerPath.objects.create(name="UI/UX Design")
+        self.q1 = QuizQuestion.objects.create(text="Question one?", order=1)
+        self.q2 = QuizQuestion.objects.create(text="Question two?", order=2)
+
+        self.q1_code = QuizChoice.objects.create(
+            question=self.q1, text="Build apps", career_path=self.coding
+        )
+        self.q1_design = QuizChoice.objects.create(
+            question=self.q1, text="Design Screens", career_path=self.design
+        )
+
+        self.q2_code = QuizChoice.objects.create(
+            question=self.q2, text="Debug code", career_path=self.coding
+        )
+        self.q2_design = QuizChoice.objects.create(
+            question=self.q2, text="Test usability", career_path=self.design
+        )
+
+
+    # -----This section is a helper functions----
+    #The _payload function builds the form data a browser would send when a user submits a quiz
+    def _payload(self, c1, c2):
+        return {f"question_{self.q1.pk}": c1.pk, f"question_{self.q2.pk}": c2.pk}
+
+    #The _make_Attempt creates a finished quiz attempt in the databse
+    def _make_attempt(self, user):
+        attempt = QuizAttempt.objects.create(user=user, top_career=self.coding)
+        QuizAnswer.objects.create(attempt=attempt, question=self.q1, choice=self.q1_code)
+        QuizAnswer.objects.create(attempt=attempt, question=self.q2, choice=self.q2_code)
+        return attempt
+    #-----Helper section----
+
+
+    #---Access control tests---
+    def test_quiz_requires_login(self):
+        response = self.client.get(reverse("quiz_take")) #fake browser (nobody is logged in)
+        self.assertEqual(response.status_code, 302) # redirect (Logout user should be sent in the login page)
+        self.assertIn("login", response.url)
+
+    def test_admin_cannot_take_quiz(self):
+        self.client.force_login(self.admin) #login as admin without typing password
+        response = self.client.get(reverse("quiz_take"))
+        self.assertRedirects(response, reverse("dashboard")) #The StudentRequiredMixin blocks the admin and send it to the dashboard
+
+        #if admin tries to POST answers the system blocks it
+        response = self.client.post(
+            reverse("quiz_take"), self._payload(self.q1_code, self.q2_code)
+        )
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(QuizAttempt.objects.count(), 0) #nothing is saved in the database
+
+
+         # ---- Taking the quiz (Create) ----
+    def test_student_can_open_quiz(self):
+        self.client.force_login(self.student) #logged in as student without typing the pass
+        response = self.client.get(reverse("quiz_take"))
+        self.assertEqual(response.status_code, 200) # page loaded (fine)
+        self.assertContains(response, "Question one?") # question is shown
+
+    def test_incomplete_submission_is_rejected(self):
+        self.client.force_login(self.student)
+
+        #if user only answer q1 but leave the others blank, the system will tell the user this:
+        response = self.client.post(
+            reverse("quiz_take"), {f"question_{self.q1.pk}": self.q1_code.pk}
+        )
+        #then it will show the page again with a Error message
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Please select an answer")
+        self.assertEqual(QuizAttempt.objects.count(), 0) #no half-finished attempt was saved in the database
+
+    def test_valid_submission_saves_attempt_linked_to_user(self):
+        self.client.force_login(self.student)
+
+        #Answers here are both coding
+        response = self.client.post(
+            reverse("quiz_take"), self._payload(self.q1_code, self.q2_code)
+        )
+
+        attempt = QuizAttempt.objects.get() #only one attempt should exist
+        #then it redirects it to the results page
+        self.assertRedirects(response, reverse("quiz_result", args=[attempt.pk]))
+        self.assertEqual(attempt.user, self.student) #this line links to the logged in user
+        self.assertEqual(attempt.top_career, self.coding) #and this one computes the winning career
+        self.assertEqual(attempt.answers.count(), 2) #this one saved the answer (one per question)
+
+
+        # ---- Viewing results (Read) ----
+    def test_result_page_shows_breakdown(self):
+        attempt = self._make_attempt(self.student)
+        self.client.force_login(self.student)
+        response = self.client.get(reverse("quiz_result", args=[attempt.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Coding") #career appaers on the page
+
+    def test_student_cannot_view_other_students_result(self):
+        attempt = self._make_attempt(self.other_student) #belongs to other user (ex: student 2)
+        self.client.force_login(self.student) #but it is logged in to other user (ex: student 1)
+        response = self.client.get(reverse("quiz_result", args=[attempt.pk]))
+
+        #it throws the "could not be found" coz it views only the user's "OWN" attempt
+        self.assertEqual(response.status_code, 404) 
+
+    def test_admin_can_view_any_result(self):
+        attempt = self._make_attempt(self.student)
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("quiz_result", args=[attempt.pk]))
+        #only admin can see any user's results
+        self.assertEqual(response.status_code, 200)
+
+
+
+        #---Deleting attempts (Delete) ---
+    def test_student_can_delete_own_attempt(self):
+        attempt = self._make_attempt(self.student)
+        self.client.force_login(self.student)
+        response = self.client.post(reverse("attempt_delete", args=[attempt.pk]))
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertFalse(QuizAttempt.objects.filter(pk=attempt.pk).exists())
+        self.assertEqual(QuizAnswer.objects.count(), 0) #answers are deleted too 
+
+    def test_student_cannot_delete_other_students_attempt(self):
+        attempt = self._make_attempt(self.other_student)
+        self.client.force_login(self.student)
+        response = self.client.post(reverse("attempt_delete", args=[attempt.pk]))
+        self.assertEqual(response.status_code, 404)
+        #attempt must still be in the database and not deleted
+        self.assertTrue(QuizAttempt.objects.filter(pk=attempt.pk).exists())
+
+
+
+        #---Role-based Dashboard---
+    def test_dashboard_shows_history_only_for_students(self):
+        self._make_attempt(self.student)
+        self._make_attempt(self.other_student)
+        self.client.force_login(self.student)
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200) #shows the page dashboard if user is student
+
+        #Two attempts exists but the student only sees their own one
+        self.assertEqual(response.context["attempt_count"], 1)
+
+        #admin dashboard cant contain the student quiz history section
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("dashboard"))
+        self.assertNotContains(response, "My quiz history")
+
+
+
+
+    def test_top_career_changes_with_answers(self):
+        self.client.force_login(self.student)
+        #both answer are design so the dominant career should be UI/UX
+        self.client.post(
+            reverse("quiz_take"), self._payload(self.q1_design, self.q2_design) 
+        )
+        attempt = QuizAttempt.objects.get()
+        self.assertEqual(attempt.top_career, self.design)
+        
+
+
+
