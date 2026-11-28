@@ -223,7 +223,7 @@ class StudentQuizFlowTests(TestCase):
         QuizAnswer.objects.create(attempt=attempt, question=self.q1, choice=self.q1_code)
         QuizAnswer.objects.create(attempt=attempt, question=self.q2, choice=self.q2_code)
         return attempt
-    #-----Helper section----
+    #----- End of helper section----
 
 
     #---Access control tests---
@@ -351,6 +351,30 @@ class StudentQuizFlowTests(TestCase):
         )
         attempt = QuizAttempt.objects.get()
         self.assertEqual(attempt.top_career, self.design)
+
+
+        #---Admin dashboard, empty quiz guard & result ordering tests
+
+    def test_admin_panel_lists_recent_attempts(self):
+        self._make_attempt(self.student)
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("admin_panel"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["recent_attempts"]), 1)
+
+    def test_submitting_with_no_active_questions_saves_nothing(self):
+        QuizQuestion.objects.update(is_active=False)
+        self.client.force_login(self.student)
+        response = self.client.post(reverse("quiz_take"), {})
+        self.assertRedirects(response, reverse("dashboard"))
+        self.assertEqual(QuizAttempt.objects.count(), 0) #does not save it
+
+    def test_result_answers_follow_question_order(self):
+        attempt = self._make_attempt(self.student)
+        self.client.force_login(self.student)
+        response = self.client.get(reverse("quiz_result", args=[attempt.pk]))
+        questions = [a.question for a in response.context["answers"]]
+        self.assertEqual(questions, [self.q1, self.q2])
         
 
 

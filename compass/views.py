@@ -69,6 +69,7 @@ class AdminPanelView(AdminRequiredMixin, TemplateView):
                 "student_count": CustomUser.objects.filter(
                     role=CustomUser.Role.STUDENT
                 ).count(),
+                "recent_attempts": QuizAttempt.objects.select_related("user", "top_career")[:10],
             }
         )
         return context
@@ -210,6 +211,10 @@ class QuizTakeView(StudentRequiredMixin, View):
 
     def post(self, request):
         questions = list(self.get_questions())
+        if not questions:
+            messages.warning(request, "The quiz has no question yet. Please come back later.")
+            return redirect("dashboard")
+        
         form = QuizTakeForm(request.POST, questions=questions)
         if form.is_valid():
             pairs = form.get_selected_pairs()
@@ -246,6 +251,7 @@ class QuizResultView(LoginRequiredMixin, DetailView):
         context = super().get_context_data(**kwargs)
         answers = list(
             self.object.answers.select_related("question", "choice__career_path")
+            .order_by("question__order", "question__id")
         )
         _, breakdown = calculate_career_breakdown([a.choice for a in answers])
         context["answers"] = answers
