@@ -1,6 +1,5 @@
 from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
-from collections import Counter
 
 from .models import CareerPath, QuizChoice, QuizQuestion
 
