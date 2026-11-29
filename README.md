@@ -5,7 +5,7 @@
 ---
 
 ## Tech Stack
-- **Backend:** Python, Django 
+- **Backend:** Python 3.15, Django 
 - **Database:** PostgreSQL (Supabase) 
 - **Frontend:** Django Templates, Bootstrap 5
 - **Analytics Libraries (installed for upcoming analytics module):** `pandas`, `numpy`
@@ -93,3 +93,21 @@ Open `http://127.0.0.1:8000/` in your browser.
 python manage.py test -v 2
 ```
 *(Test runs automatically use an in-memory SQLite database unless `TEST_USE_POSTGRES=True` is set.)*
+
+---
+
+## Test Accounts
+| Role | Username | Password |
+|------|----------|----------|
+| Administrator | `admin_test` | `Compass@Admin26` |
+| Student | `student_test` | `Compass@Student26` |
+
+*(These accounts exist in the project's Supabase database. If you use your own database, create them with `python manage.py shell` or register a new student account.)*
+
+---
+
+## Planned Features (Upcoming)
+- Career exploration pages (required skills, job roles, learning resources)
+- Skills assessment and skills gap analysis
+- Analytics dashboard using Pandas (career preference statistics and charts)
+- User feedback survey
