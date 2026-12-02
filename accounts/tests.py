@@ -51,3 +51,80 @@ class AccountTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.first_name, "Updated")
         self.assertEqual(user.email, "updated@example.com")
+
+
+    def test_signup_requires_and_enforces_unique_email(self):
+        # Missing email is rejected
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "username": "noemail",
+                "email": "",
+                "first_name": "No",
+                "last_name": "Email",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username="noemail").exists())
+
+        User.objects.create_user(
+            username="existing",
+            email="dup@example.com",
+            password="StrongPass123!",
+        )
+        # Case-insensitive duplicate email is rejected
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "username": "second_user",
+                "email": "DUP@example.com",
+                "first_name": "Dup",
+                "last_name": "User",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "An account with this email already exists.")
+        self.assertFalse(User.objects.filter(username="second_user").exists())
+
+    def test_profile_blocks_another_users_email_but_allows_own(self):
+        User.objects.create_user(
+            username="other",
+            email="taken@example.com",
+            password="StrongPass123!",
+        )
+        user = User.objects.create_user(
+            username="student3",
+            email="mine@example.com",
+            password="StrongPass123!",
+        )
+        self.client.force_login(user)
+
+        # Cannot switch to another user's email
+        response = self.client.post(
+            reverse("profile"),
+            {
+                "first_name": "Test",
+                "last_name": "User",
+                "email": "TAKEN@example.com",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "An account with this email already exists.")
+
+        # Keeping own email (normalized) succeeds
+        response = self.client.post(
+            reverse("profile"),
+            {
+                "first_name": " Test ",
+                "last_name": " User ",
+                "email": " MINE@example.com ",
+            },
+        )
+        self.assertRedirects(response, reverse("profile"))
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, "Test")
+        self.assertEqual(user.email, "mine@example.com")
