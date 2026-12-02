@@ -3,7 +3,8 @@ from io import StringIO
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.test import TestCase
+from django.template.loader import render_to_string
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import CareerPath, QuizAnswer, QuizAttempt, QuizChoice, QuizQuestion
@@ -179,6 +180,88 @@ class CompassAdminCrudTests(TestCase):
         self.assertEqual(CareerPath.objects.count(), 4)
         self.assertEqual(QuizQuestion.objects.count(), 6)
         self.assertEqual(QuizChoice.objects.count(), 24)
+
+    def test_duplicate_choice_text_on_question_is_rejected(self):
+        self.client.force_login(self.admin)
+        payload = {
+            "text": "Duplicate choices test?",
+            "order": 1,
+            "is_active": "on",
+            "choices-TOTAL_FORMS": "4",
+            "choices-INITIAL_FORMS": "0",
+            "choices-MIN_NUM_FORMS": "0",
+            "choices-MAX_NUM_FORMS": "1000",
+            "choices-0-text": "Write APIs",
+            "choices-0-career_path": str(self.coding.pk),
+            "choices-1-text": "write apis",
+            "choices-1-career_path": str(self.design.pk),
+            "choices-2-text": "",
+            "choices-2-career_path": "",
+            "choices-3-text": "",
+            "choices-3-career_path": "",
+        }
+        response = self.client.post(reverse("question_create"), payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Answer choices for a question must be unique.")
+        self.assertEqual(QuizQuestion.objects.count(), 0)
+
+    def test_answered_question_and_choice_cannot_be_deleted(self):
+        q = QuizQuestion.objects.create(text="Answered Q", order=1)
+        c1 = QuizChoice.objects.create(question=q, text="Opt 1", career_path=self.coding)
+        c2 = QuizChoice.objects.create(question=q, text="Opt 2", career_path=self.design)
+        c3 = QuizChoice.objects.create(question=q, text="Opt 3", career_path=self.coding)
+        attempt = QuizAttempt.objects.create(user=self.student, top_career=self.coding)
+        QuizAnswer.objects.create(attempt=attempt, question=q, choice=c1)
+
+        self.client.force_login(self.admin)
+
+        # Deleting the question is blocked by ProtectedError
+        response = self.client.post(reverse("question_delete", args=[q.pk]), follow=True)
+        self.assertRedirects(response, reverse("admin_panel"))
+        self.assertContains(response, "already has student answers")
+        self.assertTrue(QuizQuestion.objects.filter(pk=q.pk).exists())
+
+        # Removing the answered choice via edit is also blocked by ProtectedError
+        update_payload = {
+            "text": "Answered Q",
+            "order": 1,
+            "is_active": "on",
+            "choices-TOTAL_FORMS": "3",
+            "choices-INITIAL_FORMS": "3",
+            "choices-MIN_NUM_FORMS": "0",
+            "choices-MAX_NUM_FORMS": "1000",
+            "choices-0-id": str(c1.pk),
+            "choices-0-question": str(q.pk),
+            "choices-0-text": "Opt 1",
+            "choices-0-career_path": str(self.coding.pk),
+            "choices-0-DELETE": "on",
+            "choices-1-id": str(c2.pk),
+            "choices-1-question": str(q.pk),
+            "choices-1-text": "Opt 2",
+            "choices-1-career_path": str(self.design.pk),
+            "choices-2-id": str(c3.pk),
+            "choices-2-question": str(q.pk),
+            "choices-2-text": "Opt 3",
+            "choices-2-career_path": str(self.coding.pk),
+        }
+        response = self.client.post(reverse("question_update", args=[q.pk]), update_payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "already answered cannot be removed")
+        self.assertTrue(QuizChoice.objects.filter(pk=c1.pk).exists())
+
+    def test_get_delete_views_render_confirmation_without_deleting(self):
+        q = QuizQuestion.objects.create(text="Keep me", order=1)
+        self.client.force_login(self.admin)
+
+        career_get = self.client.get(reverse("career_delete", args=[self.coding.pk]))
+        self.assertEqual(career_get.status_code, 200)
+        self.assertContains(career_get, "Confirm Delete")
+        self.assertTrue(CareerPath.objects.filter(pk=self.coding.pk).exists())
+
+        question_get = self.client.get(reverse("question_delete", args=[q.pk]))
+        self.assertEqual(question_get.status_code, 200)
+        self.assertContains(question_get, "Confirm Delete")
+        self.assertTrue(QuizQuestion.objects.filter(pk=q.pk).exists())    
 
 
 class StudentQuizFlowTests(TestCase):
@@ -375,7 +458,60 @@ class StudentQuizFlowTests(TestCase):
         response = self.client.get(reverse("quiz_result", args=[attempt.pk]))
         questions = [a.question for a in response.context["answers"]]
         self.assertEqual(questions, [self.q1, self.q2])
-        
+
+    def test_tied_top_careers_are_all_shown_on_result(self):
+        self.client.force_login(self.student)
+        response = self.client.post(
+            reverse("quiz_take"),
+            self._payload(self.q1_code, self.q2_design),
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [c.name for c in response.context["top_careers"]],
+            ["Coding", "UI/UX Design"],
+        )
+        self.assertContains(response, "It's a tie!")
+
+    def test_tampered_or_invalid_choice_id_is_rejected(self):
+        self.client.force_login(self.student)
+        response = self.client.post(
+            reverse("quiz_take"),
+            {
+                f"question_{self.q1.pk}": self.q2_code.pk,  # wrong question's choice
+                f"question_{self.q2.pk}": "99999",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(QuizAttempt.objects.count(), 0)
+
+    def test_get_attempt_delete_shows_confirmation_without_deleting(self):
+        attempt = self._make_attempt(self.student)
+        self.client.force_login(self.student)
+        response = self.client.get(reverse("attempt_delete", args=[attempt.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Confirm Delete")
+        self.assertTrue(QuizAttempt.objects.filter(pk=attempt.pk).exists())
+
+    @override_settings(
+        DEBUG=False,
+        ALLOWED_HOSTS=["testserver", "localhost", "127.0.0.1"],
+    )
+    def test_custom_error_pages_render_for_404_403_and_500(self):
+        self.client.force_login(self.student)
+
+        not_found = self.client.get(reverse("quiz_result", args=[99999]))
+        self.assertEqual(not_found.status_code, 404)
+        self.assertTemplateUsed(not_found, "404.html")
+        self.assertContains(not_found, "Page not found", status_code=404)
+
+        forbidden = self.client.get(reverse("admin_panel"))
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertTemplateUsed(forbidden, "403.html")
+        self.assertContains(forbidden, "Access denied", status_code=403)
+
+        rendered_500 = render_to_string("500.html")
+        self.assertIn("Something went wrong", rendered_500)
 
 
 
