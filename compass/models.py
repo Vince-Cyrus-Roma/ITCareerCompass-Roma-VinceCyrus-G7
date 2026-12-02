@@ -57,8 +57,10 @@ class QuizAttempt(models.Model):
 class QuizAnswer(models.Model):
     attempt = models.ForeignKey(
         QuizAttempt, on_delete=models.CASCADE, related_name="answers")
-    question = models.ForeignKey(QuizQuestion, on_delete=models.CASCADE)
-    choice = models.ForeignKey(QuizChoice, on_delete=models.CASCADE)
+    
+    # PROTECT: a question or choice that students have answered cannot be
+    question = models.ForeignKey(QuizQuestion, on_delete=models.PROTECT)
+    choice = models.ForeignKey(QuizChoice, on_delete=models.PROTECT)
 
     class Meta:
         unique_together = ("attempt", "question")

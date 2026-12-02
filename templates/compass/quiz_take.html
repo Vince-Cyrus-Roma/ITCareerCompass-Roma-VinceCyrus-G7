@@ -6,7 +6,16 @@
       Pick the answer that fits you best for each question. All questions are
       required.
     </p>
-    <form method="post" novalidate>
+    <div class="sticky-top bg-light pb-2 pt-2 mb-3" style="top: 0; z-index: 10">
+      <div class="d-flex justify-content-between small text-muted mb-1">
+        <span id="quiz-progress-label">Answered 0 of {{ form.questions|length }}</span>
+        <span id="quiz-progress-percent">0%</span>
+      </div>
+      <div class="progress" style="height: 8px">
+        <div id="quiz-progress-bar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+      </div>
+    </div>
+    <form method="post" novalidate id="quiz-form">
       {% csrf_token %} {% for field in form %}
       <div
         class="card shadow-sm mb-3 {% if field.errors %}border-danger{% endif %}"
@@ -35,4 +44,26 @@
     </form>
   </div>
 </div>
+
+<script>
+  (function () {
+    var form = document.getElementById("quiz-form");
+    var total = {{ form.questions|length }};
+    function update() {
+      var answered = 0;
+      var seen = {};
+      form.querySelectorAll('input[type="radio"]').forEach(function (r) {
+        if (!(r.name in seen)) { seen[r.name] = false; }
+        if (r.checked) { seen[r.name] = true; }
+      });
+      Object.keys(seen).forEach(function (k) { if (seen[k]) { answered++; } });
+      var pct = total ? Math.round((answered / total) * 100) : 0;
+      document.getElementById("quiz-progress-label").textContent = "Answered " + answered + " of " + total;
+      document.getElementById("quiz-progress-percent").textContent = pct + "%";
+      document.getElementById("quiz-progress-bar").style.width = pct + "%";
+    }
+    form.addEventListener("change", update);
+    update();
+  })();
+</script>
 {% endblock %}
