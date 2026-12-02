@@ -79,17 +79,24 @@ class BaseQuizChoiceFormSet(BaseInlineFormSet):
             return
 
         active_choices = 0
+        seen_texts = set()
         for form in self.forms:
             if self.can_delete and self._should_delete_form(form):
                 continue
-            if form.cleaned_data and form.cleaned_data.get("text"):
+            text = form.cleaned_data.get("text") if form.cleaned_data else None
+            if text:
+                key = text.lower()
+                if key in seen_texts:
+                    raise forms.ValidationError(
+                        "Answer choices for a question must be unique."
+                    )
+                seen_texts.add(key)
                 active_choices += 1
 
         if active_choices < 2:
             raise forms.ValidationError(
                 "Each question must have at least 2 answer choices."
             )
-
 
 def get_choice_formset_class(extra=4):
     return inlineformset_factory(

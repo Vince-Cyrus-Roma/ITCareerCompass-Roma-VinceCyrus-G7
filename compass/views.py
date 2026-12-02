@@ -126,13 +126,21 @@ class BaseQuestionManageView(AdminRequiredMixin, View):
 
     def save_forms(self, request, form, formset, is_create=False):
         if form.is_valid() and formset.is_valid():
-            with transaction.atomic():
-                question = form.save(commit=False)
-                if is_create:
-                    question.created_by = request.user
-                question.save()
-                formset.instance = question
-                formset.save()
+            try:
+                with transaction.atomic():
+                    question = form.save(commit=False)
+                    if is_create:
+                        question.created_by = request.user
+                    question.save()
+                    formset.instance = question
+                    formset.save()
+            except ProtectedError:
+                messages.error(
+                    request,
+                    "A choice that students already answered cannot be removed. "
+                    "Edit its text instead, or mark the question Inactive.",
+                )
+                return False
             action = "created" if is_create else "updated"
             messages.success(request, f"Quiz question {action}.")
             return True
@@ -175,9 +183,19 @@ class QuestionDeleteView(AdminRequiredMixin, DeleteView):
     template_name = "compass/question_confirm_delete.html"
     success_url = reverse_lazy("admin_panel")
 
-    def form_valid(self, form):
-        messages.success(self.request, "Quiz question deleted.")
-        return super().form_valid(form)
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        try:
+            self.object.delete()
+        except ProtectedError:
+            messages.error(
+                request,
+                "This question already has student answers, so it cannot be "
+                "deleted. Mark it Inactive instead.",
+            )
+            return redirect(self.success_url)
+        messages.success(request, "Quiz question deleted.")
+        return redirect(self.success_url)
 
 
 class StudentRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
@@ -254,6 +272,11 @@ class QuizResultView(LoginRequiredMixin, DetailView):
             .order_by("question__order", "question__id")
         )
         _, breakdown = calculate_career_breakdown([a.choice for a in answers])
+        # ISS-01: when careers tie for first place, show all of them.
+        top_count = breakdown[0]["count"] if breakdown else 0
+        context["top_careers"] = [
+            row["career"] for row in breakdown if row["count"] == top_count
+        ] if top_count else []
         context["answers"] = answers
         context["breakdown"] = breakdown
         return context

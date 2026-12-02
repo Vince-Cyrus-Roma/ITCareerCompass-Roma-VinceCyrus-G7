@@ -10,12 +10,22 @@
 
     <div class="card shadow-sm mb-4">
       <div class="card-body text-center">
+        {% if top_careers|length > 1 %}
+        <div class="text-muted">It's a tie! Your top career matches</div>
+        <div class="display-6">
+          {% for career in top_careers %}{{ career.name }}{% if not forloop.last %} &amp; {% endif %}{% endfor %}
+        </div>
+        {% for career in top_careers %}
+        <p class="mt-2 mb-0"><strong>{{ career.name }}:</strong> {{ career.description }}</p>
+        {% endfor %}
+        {% else %}
         <div class="text-muted">Your top career match</div>
         <div class="display-6">{{ attempt.top_career.name|default:"No result" }}</div>
         {% if attempt.top_career.description %}
         <p class="mt-2 mb-0">{{ attempt.top_career.description }}</p>
         {% endif %}
-      </div>
+        {% endif %}
+       </div>  
     </div>
 
     <div class="card shadow-sm mb-4">

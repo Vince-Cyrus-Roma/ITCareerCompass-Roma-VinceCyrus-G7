@@ -31,6 +31,11 @@
   - **Quiz History & Attempt Management:** Students can view past results (`/quiz/results/<id>/`), retake the quiz, and delete their own attempts (`/quiz/results/<id>/delete/`).
 - **Access Control & Ownership:** Students cannot access `/admin-panel/` (`403`), admins cannot submit student quiz attempts, and students receive `404` if they try to view or delete another student's attempt.
 
+### Hardening (Project Development 3)
+- **Account Validation:** Required, whitespace-stripped, case-insensitive unique email enforcement on signup and profile updates.
+- **Quiz Integrity & PD2 Fixes:** `on_delete=PROTECT` prevents deleting or removing questions/choices with existing student answers; duplicate choice text per question is rejected; results display all tied top careers; quiz page includes a live progress indicator.
+- **Error Handling:** Custom `403`, `404`, and `500` error templates (active when `DJANGO_DEBUG=False` in `.env`).
+
 ---
 
 ## Setup & Installation
@@ -90,6 +95,8 @@ Open `http://127.0.0.1:8000/` in your browser.
 
 ## Running Automated Tests
 ```bash
+python manage.py test
+# or with verbose output:
 python manage.py test -v 2
 ```
 *(Test runs automatically use an in-memory SQLite database unless `TEST_USE_POSTGRES=True` is set.)*
