@@ -7,7 +7,19 @@ from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import CareerPath, QuizAnswer, QuizAttempt, QuizChoice, QuizQuestion
+from .analytics import build_analytics_summary
+from .models import (
+    CareerPath,
+    CareerSkill,
+    FeedbackSurvey,
+    LearningResource,
+    QuizAnswer,
+    QuizAttempt,
+    QuizChoice,
+    QuizQuestion,
+    SkillAssessment,
+    SkillRating,
+)
 
 User = get_user_model()
 
@@ -512,6 +524,221 @@ class StudentQuizFlowTests(TestCase):
 
         rendered_500 = render_to_string("500.html")
         self.assertIn("Something went wrong", rendered_500)
+
+
+class ExplorationSkillsFeedbackAnalyticsTests(TestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(
+            username="student_one",
+            password="StrongPass123!",
+            role=User.Role.STUDENT,
+        )
+        self.other_student = User.objects.create_user(
+            username="student_two",
+            password="StrongPass123!",
+            role=User.Role.STUDENT,
+        )
+        self.admin = User.objects.create_user(
+            username="admin_one",
+            password="StrongPass123!",
+            role=User.Role.ADMIN,
+        )
+        self.coding = CareerPath.objects.create(
+            name="Coding",
+            description="Software engineering",
+            job_roles="Backend Developer, Full-Stack Engineer",
+        )
+        self.design = CareerPath.objects.create(
+            name="UI/UX Design",
+            description="Interface design",
+            job_roles="Product Designer",
+        )
+        self.skill_py = CareerSkill.objects.create(
+            career_path=self.coding,
+            name="Python",
+            description="Core Python programming",
+            target_level=4,
+        )
+        self.skill_sql = CareerSkill.objects.create(
+            career_path=self.coding,
+            name="SQL",
+            description="Relational queries",
+            target_level=4,
+        )
+        self.skill_figma = CareerSkill.objects.create(
+            career_path=self.design,
+            name="Figma",
+            target_level=4,
+        )
+        LearningResource.objects.create(
+            career_path=self.coding,
+            title="Django Docs",
+            url="https://docs.djangoproject.com/",
+            resource_type=LearningResource.ResourceType.DOCS,
+            is_free=True,
+        )
+
+    def test_explore_views_require_login_and_render_details(self):
+        self.assertEqual(self.client.get(reverse("explore_list")).status_code, 302)
+        self.client.force_login(self.student)
+
+        list_resp = self.client.get(reverse("explore_list"))
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertContains(list_resp, "Coding")
+
+        detail_resp = self.client.get(reverse("explore_detail", args=[self.coding.pk]))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, "Backend Developer")
+        self.assertContains(detail_resp, "Python")
+        self.assertContains(detail_resp, "Django Docs")
+
+        self.assertEqual(
+            self.client.get(reverse("explore_detail", args=[99999])).status_code, 404
+        )
+
+    def test_seed_quiz_populates_skills_and_resources_idempotently(self):
+        call_command("seed_quiz", stdout=StringIO())
+        call_command("seed_quiz", stdout=StringIO())
+        self.assertGreaterEqual(self.coding.skills.count(), 5)
+        self.assertGreaterEqual(self.coding.resources.count(), 3)
+        self.coding.refresh_from_db()
+        self.assertTrue(len(self.coding.get_job_roles_list()) >= 2)
+
+    def test_skill_assessment_requires_login_and_blocks_admin(self):
+        url = reverse("skill_assess", args=[self.coding.pk])
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+        self.client.force_login(self.admin)
+        resp = self.client.get(url)
+        self.assertRedirects(resp, reverse("dashboard"))
+
+    def test_valid_skill_assessment_saves_and_computes_gaps(self):
+        self.client.force_login(self.student)
+        resp = self.client.post(
+            reverse("skill_assess", args=[self.coding.pk]),
+            {
+                f"skill_{self.skill_py.pk}": "4",
+                f"skill_{self.skill_sql.pk}": "2",
+            },
+        )
+        assessment = SkillAssessment.objects.get()
+        self.assertRedirects(resp, reverse("skill_result", args=[assessment.pk]))
+
+        result_resp = self.client.get(reverse("skill_result", args=[assessment.pk]))
+        self.assertEqual(result_resp.status_code, 200)
+        self.assertEqual(result_resp.context["gap_count"], 1)
+        self.assertEqual(result_resp.context["readiness_percent"], 75.0)
+        self.assertContains(result_resp, "Met / Exceeded")
+        self.assertContains(result_resp, "Needs Focus")
+
+    def test_incomplete_skill_assessment_is_rejected(self):
+        self.client.force_login(self.student)
+        resp = self.client.post(
+            reverse("skill_assess", args=[self.coding.pk]),
+            {f"skill_{self.skill_py.pk}": "4"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(SkillAssessment.objects.count(), 0)
+
+    def test_skill_rating_clean_rejects_mismatched_career_skill(self):
+        assessment = SkillAssessment.objects.create(
+            user=self.student, career_path=self.coding
+        )
+        bad_rating = SkillRating(
+            assessment=assessment, skill=self.skill_figma, rating=3
+        )
+        with self.assertRaises(ValidationError):
+            bad_rating.full_clean()
+
+    def test_student_cannot_view_or_delete_other_students_skill_assessment(self):
+        assessment = SkillAssessment.objects.create(
+            user=self.student, career_path=self.coding
+        )
+        self.client.force_login(self.other_student)
+        self.assertEqual(
+            self.client.get(reverse("skill_result", args=[assessment.pk])).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(reverse("skill_delete", args=[assessment.pk])).status_code,
+            404,
+        )
+        self.assertTrue(SkillAssessment.objects.filter(pk=assessment.pk).exists())
+
+    def test_feedback_survey_submission_and_validation(self):
+        self.client.force_login(self.student)
+        bad_resp = self.client.post(
+            reverse("feedback_create"),
+            {
+                "overall_rating": "6",
+                "quiz_helpfulness": "4",
+                "ease_of_use": "5",
+                "comments": "Invalid rating",
+            },
+        )
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertEqual(FeedbackSurvey.objects.count(), 0)
+
+        good_resp = self.client.post(
+            reverse("feedback_create"),
+            {
+                "overall_rating": "5",
+                "quiz_helpfulness": "4",
+                "ease_of_use": "5",
+                "comments": "  Very helpful guidance!  ",
+            },
+        )
+        self.assertRedirects(good_resp, reverse("dashboard"))
+        survey = FeedbackSurvey.objects.get()
+        self.assertEqual(survey.user, self.student)
+        self.assertEqual(survey.comments, "Very helpful guidance!")
+
+    def test_pandas_analytics_and_dashboard_access_control(self):
+        # Empty DB summary should work cleanly
+        empty_summary = build_analytics_summary()
+        self.assertEqual(empty_summary["total_attempts"], 0)
+        self.assertEqual(empty_summary["career_stats"], [])
+        self.assertEqual(empty_summary["skill_gaps"], [])
+
+        # Populate sample data
+        QuizAttempt.objects.create(user=self.student, top_career=self.coding)
+        QuizAttempt.objects.create(user=self.other_student, top_career=self.coding)
+        QuizAttempt.objects.create(user=self.other_student, top_career=self.design)
+
+        assessment = SkillAssessment.objects.create(
+            user=self.student, career_path=self.coding
+        )
+        SkillRating.objects.create(assessment=assessment, skill=self.skill_py, rating=4)
+        SkillRating.objects.create(assessment=assessment, skill=self.skill_sql, rating=2)
+
+        FeedbackSurvey.objects.create(
+            user=self.student,
+            overall_rating=5,
+            quiz_helpfulness=4,
+            ease_of_use=5,
+            comments="Great app",
+        )
+
+        summary = build_analytics_summary()
+        self.assertEqual(summary["total_attempts"], 3)
+        self.assertEqual(summary["career_stats"][0]["career_name"], "Coding")
+        self.assertEqual(summary["career_stats"][0]["count"], 2)
+        self.assertEqual(summary["skill_gaps"][0]["skill_name"], "SQL")
+        self.assertEqual(summary["skill_gaps"][0]["avg_gap"], 2.0)
+        self.assertEqual(summary["survey_summary"]["avg_overall"], 5.0)
+
+        # Student receives 403; Admin receives 200
+        self.client.force_login(self.student)
+        self.assertEqual(
+            self.client.get(reverse("analytics_dashboard")).status_code, 403
+        )
+
+        self.client.force_login(self.admin)
+        admin_resp = self.client.get(reverse("analytics_dashboard"))
+        self.assertEqual(admin_resp.status_code, 200)
+        self.assertContains(admin_resp, "Analytics Dashboard")
+        self.assertContains(admin_resp, "Great app")
+
 
 
 

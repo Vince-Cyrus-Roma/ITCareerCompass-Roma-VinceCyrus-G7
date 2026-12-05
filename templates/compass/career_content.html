@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h2 class="mb-1">Skills &amp; Learning Resources — {{ career.name }}</h2>
+    <p class="text-muted mb-0">
+      Configure required skills, target proficiency levels (1–5), and learning resources.
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'admin_panel' %}">
+    Back to Admin Panel
+  </a>
+</div>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+      <h5 class="mb-0">Required Skills</h5>
+    </div>
+    <div class="card-body">
+      {{ skill_formset.management_form }}
+      {% if skill_formset.non_form_errors %}
+      <div class="alert alert-danger">
+        {% for error in skill_formset.non_form_errors %}
+        <div>{{ error }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Skill Name</th>
+              <th>Description</th>
+              <th style="width: 130px;">Target (1–5)</th>
+              <th class="text-center" style="width: 90px;">Delete</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for form in skill_formset %}
+            <tr>
+              <td>
+                {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+                {{ form.name }}
+                {% for error in form.name.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </td>
+              <td>
+                {{ form.description }}
+                {% for error in form.description.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </td>
+              <td>
+                {{ form.target_level }}
+                {% for error in form.target_level.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </td>
+              <td class="text-center">
+                {% if form.instance.pk and form.DELETE %}
+                <div class="form-check d-inline-block">
+                  {{ form.DELETE }}
+                </div>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+      <h5 class="mb-0">Learning Resources</h5>
+    </div>
+    <div class="card-body">
+      {{ resource_formset.management_form }}
+      {% if resource_formset.non_form_errors %}
+      <div class="alert alert-danger">
+        {% for error in resource_formset.non_form_errors %}
+        <div>{{ error }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Title</th>
+              <th>URL</th>
+              <th style="width: 170px;">Type</th>
+              <th class="text-center" style="width: 90px;">Free</th>
+              <th class="text-center" style="width: 90px;">Delete</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for form in resource_formset %}
+            <tr>
+              <td>
+                {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+                {{ form.title }}
+                {% for error in form.title.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </td>
+              <td>
+                {{ form.url }}
+                {% for error in form.url.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </td>
+              <td>
+                {{ form.resource_type }}
+                {% for error in form.resource_type.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </td>
+              <td class="text-center">
+                <div class="form-check d-inline-block">
+                  {{ form.is_free }}
+                </div>
+              </td>
+              <td class="text-center">
+                {% if form.instance.pk and form.DELETE %}
+                <div class="form-check d-inline-block">
+                  {{ form.DELETE }}
+                </div>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'admin_panel' %}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save Skills &amp; Resources</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,11 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <div>
     <h2 class="mb-1">Admin Panel</h2>
-    <p class="text-muted mb-0">Manage IT career paths and quiz questions.</p>
+    <p class="text-muted mb-0">
+      Manage IT career paths, skills, learning resources, and quiz questions.
+    </p>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-success" href="{% url 'analytics_dashboard' %}">
+      Analytics Dashboard
+    </a>
     <a class="btn btn-outline-primary" href="{% url 'career_create' %}">
       + Add Career Path
     </a>
@@ -16,32 +21,32 @@
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-md-3">
-    <div class="card text-center shadow-sm">
+  <div class="col-6 col-md-3">
+    <div class="card text-center shadow-sm h-100">
       <div class="card-body">
         <div class="h4 mb-0">{{ career_count }}</div>
         <div class="text-muted small">Career Paths</div>
       </div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card text-center shadow-sm">
+  <div class="col-6 col-md-3">
+    <div class="card text-center shadow-sm h-100">
       <div class="card-body">
         <div class="h4 mb-0">{{ active_question_count }} / {{ question_count }}</div>
         <div class="text-muted small">Active Questions</div>
       </div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card text-center shadow-sm">
+  <div class="col-6 col-md-3">
+    <div class="card text-center shadow-sm h-100">
       <div class="card-body">
         <div class="h4 mb-0">{{ student_count }}</div>
         <div class="text-muted small">Students</div>
       </div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card text-center shadow-sm">
+  <div class="col-6 col-md-3">
+    <div class="card text-center shadow-sm h-100">
       <div class="card-body">
         <div class="h4 mb-0">{{ attempt_count }}</div>
         <div class="text-muted small">Quiz Attempts</div>
@@ -51,7 +56,7 @@
 </div>
 
 <div class="card shadow-sm mb-4">
-  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
     <h5 class="mb-0">Career Paths</h5>
     <a class="btn btn-sm btn-outline-primary" href="{% url 'career_create' %}">
       New Career Path
@@ -66,6 +71,8 @@
             <th>Name</th>
             <th>Description</th>
             <th class="text-center">Choices</th>
+            <th class="text-center">Skills</th>
+            <th class="text-center">Resources</th>
             <th class="text-end">Actions</th>
           </tr>
         </thead>
@@ -73,21 +80,33 @@
           {% for career in career_paths %}
           <tr>
             <td class="fw-semibold">{{ career.name }}</td>
-            <td class="text-muted small">{{ career.description|default:"No description" }}</td>
+            <td class="text-muted small" style="max-width: 320px;">
+              {{ career.description|default:"No description" }}
+            </td>
             <td class="text-center">{{ career.choice_count }}</td>
-            <td class="text-end text-nowrap">
-              <a
-                class="btn btn-sm btn-outline-secondary"
-                href="{% url 'career_update' career.pk %}"
-              >
-                Edit
-              </a>
-              <a
-                class="btn btn-sm btn-outline-danger"
-                href="{% url 'career_delete' career.pk %}"
-              >
-                Delete
-              </a>
+            <td class="text-center">{{ career.skill_count }}</td>
+            <td class="text-center">{{ career.resource_count }}</td>
+            <td class="text-end">
+              <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                <a
+                  class="btn btn-sm btn-outline-primary"
+                  href="{% url 'career_content' career.pk %}"
+                >
+                  Skills &amp; resources
+                </a>
+                <a
+                  class="btn btn-sm btn-outline-secondary"
+                  href="{% url 'career_update' career.pk %}"
+                >
+                  Edit
+                </a>
+                <a
+                  class="btn btn-sm btn-outline-danger"
+                  href="{% url 'career_delete' career.pk %}"
+                >
+                  Delete
+                </a>
+              </div>
             </td>
           </tr>
           {% endfor %}
@@ -103,7 +122,7 @@
 </div>
 
 <div class="card shadow-sm mb-4">
-  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
     <h5 class="mb-0">Quiz Questions</h5>
     <a class="btn btn-sm btn-primary" href="{% url 'question_create' %}">
       New Question
@@ -147,19 +166,21 @@
               <span class="badge bg-secondary">Inactive</span>
               {% endif %}
             </td>
-            <td class="text-end text-nowrap">
-              <a
-                class="btn btn-sm btn-outline-secondary"
-                href="{% url 'question_update' question.pk %}"
-              >
-                Edit
-              </a>
-              <a
-                class="btn btn-sm btn-outline-danger"
-                href="{% url 'question_delete' question.pk %}"
-              >
-                Delete
-              </a>
+            <td class="text-end">
+              <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                <a
+                  class="btn btn-sm btn-outline-secondary"
+                  href="{% url 'question_update' question.pk %}"
+                >
+                  Edit
+                </a>
+                <a
+                  class="btn btn-sm btn-outline-danger"
+                  href="{% url 'question_delete' question.pk %}"
+                >
+                  Delete
+                </a>
+              </div>
             </td>
           </tr>
           {% endfor %}
@@ -214,5 +235,4 @@
     {% endif %}
   </div>
 </div>
-
 {% endblock %}

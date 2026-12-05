@@ -1,13 +1,20 @@
 from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
-from .models import CareerPath, QuizChoice, QuizQuestion
+from .models import (
+    CareerPath,
+    CareerSkill,
+    FeedbackSurvey,
+    LearningResource,
+    QuizChoice,
+    QuizQuestion,
+)
 
 
 class CareerPathForm(forms.ModelForm):
     class Meta:
         model = CareerPath
-        fields = ["name", "description"]
+        fields = ["name", "description", "job_roles"]
         widgets = {
             "name": forms.TextInput(
                 attrs={"class": "form-control", "placeholder": "e.g., Coding"}
@@ -17,6 +24,13 @@ class CareerPathForm(forms.ModelForm):
                     "class": "form-control",
                     "rows": 3,
                     "placeholder": "Describe the career path and typical focus areas...",
+                }
+            ),
+            "job_roles": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 2,
+                    "placeholder": "Comma-separated roles, e.g., Backend Developer, Full-Stack Engineer",
                 }
             ),
         }
@@ -173,3 +187,189 @@ def calculate_career_breakdown(selected_choices):
         for career in ranked
     ]
     return ranked[0], breakdown
+
+
+SKILL_LEVEL_CHOICES = [
+    ("1", "1 - Beginner"),
+    ("2", "2 - Basic"),
+    ("3", "3 - Intermediate"),
+    ("4", "4 - Proficient"),
+    ("5", "5 - Advanced"),
+]
+
+
+class SkillAssessmentForm(forms.Form):
+    def __init__(self, *args, skills=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.skills = list(skills or [])
+        for skill in self.skills:
+            self.fields[f"skill_{skill.pk}"] = forms.ChoiceField(
+                label=skill.name,
+                help_text=skill.description,
+                choices=SKILL_LEVEL_CHOICES,
+                widget=forms.RadioSelect(attrs={"class": "form-check-input"}),
+                required=True,
+                error_messages={
+                    "required": "Please rate your proficiency for this skill."
+                },
+            )
+
+    def get_skill_ratings(self):
+        return [
+            (skill, int(self.cleaned_data[f"skill_{skill.pk}"]))
+            for skill in self.skills
+        ]
+
+
+RATING_CHOICES = [
+    (5, "5 - Excellent"),
+    (4, "4 - Good"),
+    (3, "3 - Neutral"),
+    (2, "2 - Fair"),
+    (1, "1 - Poor"),
+]
+
+
+class FeedbackSurveyForm(forms.ModelForm):
+    overall_rating = forms.TypedChoiceField(
+        choices=RATING_CHOICES,
+        coerce=int,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Overall satisfaction",
+    )
+    quiz_helpfulness = forms.TypedChoiceField(
+        choices=RATING_CHOICES,
+        coerce=int,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Quiz & career guidance helpfulness",
+    )
+    ease_of_use = forms.TypedChoiceField(
+        choices=RATING_CHOICES,
+        coerce=int,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Ease of use",
+    )
+
+    class Meta:
+        model = FeedbackSurvey
+        fields = ["overall_rating", "quiz_helpfulness", "ease_of_use", "comments"]
+        widgets = {
+            "comments": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Share any suggestions or comments (optional)...",
+                }
+            ),
+        }
+
+    def clean_comments(self):
+        return self.cleaned_data.get("comments", "").strip()
+
+class UniqueValueInlineFormSet(BaseInlineFormSet):
+    """Inline formset that rejects duplicate values (case-insensitive) within a career path."""
+
+    unique_field = "name"
+    unique_message = "Duplicate entries are not allowed."
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        seen = set()
+
+        # Include existing database items for this CareerPath that are not being edited or deleted
+        if self.instance and self.instance.pk:
+            submitted_pks = set()
+            for form in self.forms:
+                data = getattr(form, "cleaned_data", None) or {}
+                obj = data.get("id") or getattr(form, "instance", None)
+                if obj and getattr(obj, "pk", None):
+                    submitted_pks.add(obj.pk)
+
+            qs = self.get_queryset().exclude(pk__in=submitted_pks)
+            for raw_val in qs.values_list(self.unique_field, flat=True):
+                norm = str(raw_val or "").strip().lower()
+                if norm:
+                    seen.add(norm)
+
+        # Check submitted (non-deleted) forms in this formset
+        for form in self.forms:
+            data = getattr(form, "cleaned_data", None)
+            if not data or data.get("DELETE"):
+                continue
+            value = str(data.get(self.unique_field) or "").strip().lower()
+            if not value:
+                continue
+            if value in seen:
+                raise forms.ValidationError(self.unique_message)
+            seen.add(value)
+
+
+class SkillInlineFormSet(UniqueValueInlineFormSet):
+    unique_field = "name"
+    unique_message = "Each skill name must be unique within a career path."
+
+
+class ResourceInlineFormSet(UniqueValueInlineFormSet):
+    unique_field = "url"
+    unique_message = "Each learning resource link must be unique within a career path."
+
+
+class CareerSkillForm(forms.ModelForm):
+    class Meta:
+        model = CareerSkill
+        fields = ["name", "description", "target_level"]
+        widgets = {
+            "name": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Git and version control"}
+            ),
+            "description": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Short description (optional)"}
+            ),
+            "target_level": forms.NumberInput(
+                attrs={"class": "form-control", "min": 1, "max": 5}
+            ),
+        }
+
+    def clean_name(self):
+        return self.cleaned_data["name"].strip()
+
+
+class LearningResourceForm(forms.ModelForm):
+    class Meta:
+        model = LearningResource
+        fields = ["title", "url", "resource_type", "is_free"]
+        widgets = {
+            "title": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., freeCodeCamp"}
+            ),
+            "url": forms.URLInput(
+                attrs={"class": "form-control", "placeholder": "https://..."}
+            ),
+            "resource_type": forms.Select(attrs={"class": "form-select"}),
+            "is_free": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+    def clean_title(self):
+        return self.cleaned_data["title"].strip()
+
+
+CareerSkillFormSet = inlineformset_factory(
+    CareerPath,
+    CareerSkill,
+    form=CareerSkillForm,
+    formset=SkillInlineFormSet,
+    extra=2,
+    can_delete=True,
+)
+
+LearningResourceFormSet = inlineformset_factory(
+    CareerPath,
+    LearningResource,
+    form=LearningResourceForm,
+    formset=ResourceInlineFormSet,
+    extra=2,
+    can_delete=True,
+)

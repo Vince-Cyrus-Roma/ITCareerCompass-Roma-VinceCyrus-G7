@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h4 mb-2">User Feedback Survey</h2>
+        <p class="text-muted small mb-4">
+          Help us improve IT Career Compass by rating your experience. Each student can submit one feedback survey.
+        </p>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">
+              {{ field.label }}
+            </label>
+            {{ field }}
+            {% if field.errors %}
+            <div class="text-danger small mt-1">{{ field.errors.0 }}</div>
+            {% endif %}
+          </div>
+          {% endfor %}
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">Submit Feedback</button>
+            <a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-5">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h3 class="h5 mb-3">Feedback Guidelines</h3>
+        <p class="text-muted small mb-0">
+          Your ratings for overall experience, quiz helpfulness, and ease of use help track system quality. Only one submission is recorded per student account.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
