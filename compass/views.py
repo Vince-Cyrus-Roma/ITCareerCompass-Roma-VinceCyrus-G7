@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db import transaction
+from django.db import IntegrityError, transaction 
 from django.db.models import Count, ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -32,6 +32,7 @@ from .models import (
     SkillAssessment,
     SkillRating,
 )
+
 
 class AdminRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
     def test_func(self):
@@ -119,13 +120,14 @@ class CareerPathDeleteView(AdminRequiredMixin, DeleteView):
 
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
+        career_name = self.object.name
         try:
             self.object.delete()
-            messages.success(request, f'Career path "{self.object.name}" deleted.')
+            messages.success(request, f'Career path "{career_name}" deleted.')
         except ProtectedError:
             messages.error(
                 request,
-                f'Cannot delete "{self.object.name}" because quiz choices still reference it.',
+                f'Cannot delete "{career_name}" because quiz choices still reference it.',
             )
         return redirect(self.success_url)
 
@@ -502,12 +504,33 @@ class FeedbackSurveyCreateView(StudentRequiredMixin, SuccessMessageMixin, Create
     success_url = reverse_lazy("dashboard")
     success_message = "Thank you for your feedback!"
 
+    def get_existing_feedback(self):
+        return FeedbackSurvey.objects.filter(user=self.request.user).first()
+
+    def get(self, request, *args, **kwargs):
+        if self.get_existing_feedback():
+            messages.info(request, "You have already submitted your feedback survey.")
+            return redirect(self.success_url)
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        if self.get_existing_feedback():
+            messages.info(request, "You have already submitted your feedback survey.")
+            return redirect(self.success_url)
+        return super().post(request, *args, **kwargs)
+
+
     def form_valid(self, form):
         form.instance.user = self.request.user
-        return super().form_valid(form)
+        try:
+            return super().form_valid(form)
+        except IntegrityError:
+            messages.info(self.request, "You have already submitted your feedback survey.")
+            return redirect(self.success_url)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["existing_feedback"] = self.get_existing_feedback()
         context["past_feedback"] = FeedbackSurvey.objects.filter(
             user=self.request.user
         )[:5]

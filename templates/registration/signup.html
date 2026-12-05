@@ -1,15 +1,258 @@
-{% extends "base.html" %} {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-6">
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
-        <h2 class="h4 mb-3">Create your account</h2>
-        <form method="post">
-          {% csrf_token %} {{ form.as_p }}
-          <button type="submit" class="btn btn-primary w-100">Sign up</button>
+{% extends "base.html" %}
+{% block title %}Create Account - IT Career Compass{% endblock %}
+{% block content %}
+<style>
+  .auth-hero-title {
+    color: #080d1b;
+    letter-spacing: -0.02em;
+  }
+  .auth-accent-bar {
+    width: 44px;
+    height: 3px;
+    background-color: #3185f5;
+    border-radius: 2px;
+  }
+  .auth-feature-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(49, 133, 245, 0.1);
+    color: #3185f5;
+    flex-shrink: 0;
+  }
+  .auth-card-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background-color: rgba(49, 133, 245, 0.1);
+    color: #3185f5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .auth-submit-btn {
+    background-color: #3185f5;
+    border-color: #3185f5;
+  }
+  .auth-submit-btn:hover,
+  .auth-submit-btn:focus {
+    background-color: #216fd6;
+    border-color: #216fd6;
+  }
+</style>
+
+<div class="row align-items-center g-5 py-3 py-lg-4">
+  <!-- Left Column -->
+  <div class="col-lg-6">
+    <h1 class="display-6 fw-bold auth-hero-title mb-3">
+      Start Your IT Career Path
+    </h1>
+    <p class="text-muted fs-6 mb-3" style="max-width: 34rem;">
+      Create a student account to take the career interest quiz, evaluate your technical skills, and track your readiness over time.
+    </p>
+    <div class="auth-accent-bar mb-4"></div>
+
+    <div class="row g-4">
+      <div class="col-sm-6">
+        <div class="d-flex align-items-start gap-3">
+          <div class="auth-feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+            </svg>
+          </div>
+          <div>
+            <h2 class="h6 fw-bold mb-1" style="color: #080d1b;">Targeted Guidance</h2>
+            <p class="text-muted small mb-0">
+              Explore IT career tracks aligned with your interests.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6">
+        <div class="d-flex align-items-start gap-3">
+          <div class="auth-feature-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+          </div>
+          <div>
+            <h2 class="h6 fw-bold mb-1" style="color: #080d1b;">Gap Visibility</h2>
+            <p class="text-muted small mb-0">
+              Spot strengths and focus areas against target benchmarks.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Sign-Up Card -->
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body p-4 p-sm-5">
+        <div class="text-center mb-4">
+          <div class="auth-card-icon mb-3" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <h2 class="h4 fw-bold mb-1" style="color: #080d1b;">Create your account</h2>
+          <p class="text-muted small mb-0">Get started with IT Career Compass</p>
+        </div>
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger py-2 px-3 small" role="alert">
+          {% for error in form.non_field_errors %}
+          <div>{{ error }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label for="{{ form.first_name.id_for_label }}" class="form-label fw-semibold small">
+                First name
+              </label>
+              <input
+                type="text"
+                name="{{ form.first_name.html_name }}"
+                id="{{ form.first_name.id_for_label }}"
+                value="{{ form.first_name.value|default:'' }}"
+                class="form-control {% if form.first_name.errors %}is-invalid{% endif %}"
+                placeholder="First name"
+              />
+              {% if form.first_name.errors %}
+              <div class="invalid-feedback">{{ form.first_name.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-sm-6">
+              <label for="{{ form.last_name.id_for_label }}" class="form-label fw-semibold small">
+                Last name
+              </label>
+              <input
+                type="text"
+                name="{{ form.last_name.html_name }}"
+                id="{{ form.last_name.id_for_label }}"
+                value="{{ form.last_name.value|default:'' }}"
+                class="form-control {% if form.last_name.errors %}is-invalid{% endif %}"
+                placeholder="Last name"
+              />
+              {% if form.last_name.errors %}
+              <div class="invalid-feedback">{{ form.last_name.errors.0 }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="{{ form.username.id_for_label }}" class="form-label fw-semibold small">
+              Username
+            </label>
+            <input
+              type="text"
+              name="{{ form.username.html_name }}"
+              id="{{ form.username.id_for_label }}"
+              value="{{ form.username.value|default:'' }}"
+              class="form-control {% if form.username.errors %}is-invalid{% endif %}"
+              placeholder="Choose a username"
+              required
+            />
+            {% if form.username.errors %}
+            <div class="invalid-feedback">{{ form.username.errors.0 }}</div>
+            {% else %}
+            <div class="form-text small">Letters, digits, and @/./+/-/_ only.</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label for="{{ form.email.id_for_label }}" class="form-label fw-semibold small">
+              Email address
+            </label>
+            <input
+              type="email"
+              name="{{ form.email.html_name }}"
+              id="{{ form.email.id_for_label }}"
+              value="{{ form.email.value|default:'' }}"
+              class="form-control {% if form.email.errors %}is-invalid{% endif %}"
+              placeholder="you@example.com"
+              required
+            />
+            {% if form.email.errors %}
+            <div class="invalid-feedback">{{ form.email.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label for="{{ form.password1.id_for_label }}" class="form-label fw-semibold small">
+              Password
+            </label>
+            <input
+              type="password"
+              name="{{ form.password1.html_name }}"
+              id="{{ form.password1.id_for_label }}"
+              class="form-control {% if form.password1.errors %}is-invalid{% endif %}"
+              placeholder="Create a strong password"
+              required
+            />
+            {% if form.password1.errors %}
+            <div class="invalid-feedback d-block">
+              {% for error in form.password1.errors %}
+              <div>{{ error }}</div>
+              {% endfor %}
+            </div>
+            {% endif %}
+            <div class="form-text small">
+              At least 8 characters, not entirely numeric or too similar to personal info.
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label for="{{ form.password2.id_for_label }}" class="form-label fw-semibold small">
+              Confirm password
+            </label>
+            <input
+              type="password"
+              name="{{ form.password2.html_name }}"
+              id="{{ form.password2.id_for_label }}"
+              class="form-control {% if form.password2.errors %}is-invalid{% endif %}"
+              placeholder="Re-enter your password"
+              required
+            />
+            {% if form.password2.errors %}
+            <div class="invalid-feedback">{{ form.password2.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <button
+            type="submit"
+            class="btn auth-submit-btn text-white w-100 py-2 fw-semibold"
+          >
+            Create Account &rarr;
+          </button>
         </form>
-        <p class="mt-3 mb-0 text-center">
-          Already have an account? <a href="{% url 'login' %}">Log in</a>
+
+        <hr class="my-4 text-muted opacity-25" />
+
+        <p class="text-center text-muted small mb-0">
+          Already have an account?
+          <a
+            href="{% url 'login' %}"
+            class="text-decoration-none fw-semibold"
+            style="color: #3185f5;"
+          >
+            Sign in
+          </a>
         </p>
       </div>
     </div>
