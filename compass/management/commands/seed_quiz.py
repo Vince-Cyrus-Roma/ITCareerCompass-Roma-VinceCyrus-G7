@@ -1,7 +1,13 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from compass.models import CareerPath, QuizChoice, QuizQuestion
+from compass.models import (
+    CareerPath,
+    CareerSkill,
+    LearningResource,
+    QuizChoice,
+    QuizQuestion,
+)
 
 
 CAREER_PATHS = [
@@ -87,6 +93,70 @@ STARTER_QUESTIONS = [
 ]
 
 
+CAREER_DETAILS = {
+    "Coding": {
+        "job_roles": "Software Developer, Backend Engineer, Full-Stack Web Developer, Mobile App Developer, QA Automation Engineer",
+        "skills": [
+            ("Python / Programming Logic", "Writing clean functions, loops, OOP, and problem-solving.", 4),
+            ("Data Structures & Algorithms", "Arrays, hash maps, trees, sorting, and complexity analysis.", 4),
+            ("Web Frameworks & APIs", "Building RESTful endpoints and server-rendered apps (e.g., Django).", 4),
+            ("Relational Databases & SQL", "Schema design, joins, migrations, and query optimization.", 4),
+            ("Git & Automated Testing", "Branching, pull requests, unit tests, and debugging.", 3),
+        ],
+        "resources": [
+            ("freeCodeCamp - Scientific Computing with Python", "https://www.freecodecamp.org/learn/scientific-computing-with-python/", "Course"),
+            ("Django Official Documentation & Tutorial", "https://docs.djangoproject.com/en/stable/intro/tutorial01/", "Docs"),
+            ("MDN Web Docs - Learn Web Development", "https://developer.mozilla.org/en-US/docs/Learn", "Docs"),
+        ],
+    },
+    "UI/UX Design": {
+        "job_roles": "UI/UX Designer, Product Designer, Interaction Designer, UX Researcher, Design Systems Specialist",
+        "skills": [
+            ("Wireframing & Prototyping", "Creating low- and high-fidelity interactive prototypes.", 4),
+            ("User Research & Usability Testing", "Conducting interviews, user flows, and heuristic evaluations.", 4),
+            ("Visual Hierarchy & Typography", "Layout grids, color contrast, spacing, and readable type.", 4),
+            ("Design Tools (Figma)", "Components, auto-layout, variants, and shared design systems.", 4),
+            ("Web Accessibility (WCAG)", "Designing inclusive interfaces for keyboard and screen-reader users.", 3),
+        ],
+        "resources": [
+            ("Figma Learn - Design Basics", "https://help.figma.com/hc/en-us/categories/360002051613", "Docs"),
+            ("Laws of UX", "https://lawsofux.com/", "Docs"),
+            ("Google UX Design Foundations (Coursera Audit)", "https://www.coursera.org/learn/foundations-user-experience-design", "Course"),
+        ],
+    },
+    "Networking": {
+        "job_roles": "Network Administrator, Network Engineer, Systems Administrator, Cloud Infrastructure Engineer, NOC Technician",
+        "skills": [
+            ("TCP/IP & Subnetting", "IPv4/IPv6 addressing, CIDR notation, and packet routing.", 4),
+            ("Routing & Switching (VLANs)", "Configuring switches, VLANs, trunking, and static/dynamic routes.", 4),
+            ("DNS, DHCP & Core Services", "Troubleshooting name resolution, IP allocation, and gateways.", 4),
+            ("Linux & CLI Administration", "Managing servers, SSH, network interfaces, and system logs.", 4),
+            ("Cloud & Firewall Fundamentals", "Security groups, VPNs, load balancers, and uptime monitoring.", 3),
+        ],
+        "resources": [
+            ("Cisco Networking Academy - Networking Basics", "https://www.netacad.com/courses/networking-basics", "Course"),
+            ("Cloudflare Learning Center - What is DNS?", "https://www.cloudflare.com/learning/dns/what-is-dns/", "Docs"),
+            ("Wireshark Official User's Guide", "https://www.wireshark.org/docs/wsug_html_chunked/", "Docs"),
+        ],
+    },
+    "Cybersecurity": {
+        "job_roles": "SOC Analyst, Penetration Tester, Application Security Engineer, Incident Responder, Vulnerability Analyst",
+        "skills": [
+            ("Web Application Security (OWASP)", "Preventing SQLi, XSS, CSRF, and broken access control.", 4),
+            ("Network Security & Traffic Analysis", "Detecting suspicious packets, port scans, and anomalies.", 4),
+            ("Linux & Scripting for Security", "Automating checks and inspecting logs in Linux environments.", 4),
+            ("Vulnerability Assessment", "Scanning, triaging CVEs, and writing remediation reports.", 4),
+            ("Identity, Auth & Cryptography", "Hashing, TLS/HTTPS, least privilege, and MFA concepts.", 3),
+        ],
+        "resources": [
+            ("OWASP Top Ten Web Application Security Risks", "https://owasp.org/www-project-top-ten/", "Docs"),
+            ("TryHackMe - Pre Security & Intro Labs", "https://tryhackme.com/path/outline/presecurity", "Practice"),
+            ("PortSwigger Web Security Academy", "https://portswigger.net/web-security", "Practice"),
+        ],
+    },
+}
+
+
 class Command(BaseCommand):
     help = "Seed default IT career paths and starter quiz questions."
 
@@ -95,15 +165,45 @@ class Command(BaseCommand):
         careers = {}
         created_careers = 0
         for name, description in CAREER_PATHS:
+            details = CAREER_DETAILS.get(name, {})
+            job_roles = details.get("job_roles", "")
             career, created = CareerPath.objects.get_or_create(
-                name=name, defaults={"description": description}
+                name=name,
+                defaults={"description": description, "job_roles": job_roles},
             )
+            update_fields = []
             if not created and not career.description:
                 career.description = description
-                career.save(update_fields=["description"])
+                update_fields.append("description")
+            if not created and not career.job_roles and job_roles:
+                career.job_roles = job_roles
+                update_fields.append("job_roles")
+            if update_fields:
+                career.save(update_fields=update_fields)
             careers[name] = career
             if created:
                 created_careers += 1
+
+            for skill_name, skill_desc, target_level in details.get("skills", []):
+                CareerSkill.objects.get_or_create(
+                    career_path=career,
+                    name=skill_name,
+                    defaults={
+                        "description": skill_desc,
+                        "target_level": target_level,
+                    },
+                )
+
+            for res_title, res_url, res_type in details.get("resources", []):
+                LearningResource.objects.get_or_create(
+                    career_path=career,
+                    title=res_title,
+                    defaults={
+                        "url": res_url,
+                        "resource_type": res_type,
+                        "is_free": True,
+                    },
+                )
 
         created_questions = 0
         for order, text, choices_map in STARTER_QUESTIONS:

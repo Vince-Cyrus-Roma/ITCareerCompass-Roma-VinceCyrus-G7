@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="mb-1">{{ career.name }}</h2>
+    <p class="text-muted mb-0">{{ career.description }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if not user.is_admin_role and skills %}
+    <a class="btn btn-success btn-sm" href="{% url 'skill_assess' career.pk %}">
+      Assess My Skills
+    </a>
+    {% endif %}
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'explore_list' %}">All Careers</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h3 class="h5 mb-3">Sample Job Roles</h3>
+        {% if job_roles %}
+        <ul class="list-group list-group-flush">
+          {% for role in job_roles %}
+          <li class="list-group-item px-0">{{ role }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted mb-0">No sample job roles listed yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h3 class="h5 mb-3">Required Skills</h3>
+        {% if skills %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Skill</th>
+                <th>Description</th>
+                <th class="text-end">Target Level</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for skill in skills %}
+              <tr>
+                <td class="fw-semibold">{{ skill.name }}</td>
+                <td class="text-muted small">{{ skill.description|default:"-" }}</td>
+                <td class="text-end">
+                  <span class="badge bg-secondary">{{ skill.target_level }} / 5</span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">No required skills configured yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm mt-4 mb-4">
+  <div class="card-body">
+    <h3 class="h5 mb-3">Free Learning Resources</h3>
+    {% if resources %}
+    <div class="list-group list-group-flush">
+      {% for resource in resources %}
+      <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+        <div>
+          <a href="{{ resource.url }}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
+            {{ resource.title }}
+          </a>
+          <span class="badge bg-light text-dark border ms-2">{{ resource.resource_type }}</span>
+          {% if resource.is_free %}
+          <span class="badge bg-success ms-1">Free</span>
+          {% endif %}
+        </div>
+        <a href="{{ resource.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+          Open
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">No learning resources added yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

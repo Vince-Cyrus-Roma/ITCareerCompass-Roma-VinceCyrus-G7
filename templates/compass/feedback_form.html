@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h4 mb-2">User Feedback Survey</h2>
+        <p class="text-muted small mb-4">
+          Help us improve IT Career Compass by rating your experience.
+        </p>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">
+              {{ field.label }}
+            </label>
+            {{ field }}
+            {% if field.errors %}
+            <div class="text-danger small mt-1">{{ field.errors.0 }}</div>
+            {% endif %}
+          </div>
+          {% endfor %}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Submit Feedback</button>
+            <a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-5">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h3 class="h5 mb-3">Your Recent Submissions</h3>
+        {% if past_feedback %}
+        <div class="list-group list-group-flush">
+          {% for item in past_feedback %}
+          <div class="list-group-item px-0">
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>{{ item.created_at|date:"M d, Y H:i" }}</span>
+              <span>Overall: <strong>{{ item.overall_rating }}/5</strong></span>
+            </div>
+            {% if item.comments %}
+            <p class="mb-0 small">{{ item.comments }}</p>
+            {% else %}
+            <p class="mb-0 small text-muted fst-italic">No comment provided.</p>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">You haven't submitted feedback yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

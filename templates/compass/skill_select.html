@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="mb-1">Skills Assessment & Gap Analysis</h2>
+    <p class="text-muted mb-0">
+      Choose a career path to rate your current skills and see where to focus next.
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}">Back to dashboard</a>
+</div>
+
+<div class="row g-3">
+  {% for career in careers %}
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100 {% if career.pk == top_career_id %}border-primary{% endif %}">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h3 class="h5 mb-0">{{ career.name }}</h3>
+          {% if career.pk == top_career_id %}
+          <span class="badge bg-primary">Quiz Top Match</span>
+          {% endif %}
+        </div>
+        <p class="text-muted small flex-grow-1">
+          {{ career.description|default:"Assess your readiness for this career path." }}
+        </p>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="small text-muted">{{ career.skill_count }} skill{{ career.skill_count|pluralize }}</span>
+          {% if career.skill_count > 0 %}
+          <a class="btn btn-success btn-sm" href="{% url 'skill_assess' career.pk %}">
+            Start Assessment
+          </a>
+          {% else %}
+          <span class="badge bg-secondary">No skills configured</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
