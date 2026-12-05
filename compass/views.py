@@ -13,6 +13,8 @@ from accounts.models import CustomUser
 from .analytics import build_analytics_summary
 from .forms import (
     CareerPathForm,
+    CareerSkillFormSet,
+    LearningResourceFormSet,
     FeedbackSurveyForm,
     QuizChoiceCreateFormSet,
     QuizChoiceEditFormSet,
@@ -69,6 +71,8 @@ class AdminPanelView(AdminRequiredMixin, TemplateView):
         career_paths = CareerPath.objects.annotate(
             choice_count=Count("choices", distinct=True),
             attempt_count=Count("top_attempts", distinct=True),
+            skill_count=Count("skills", distinct=True),
+            resource_count=Count("resources", distinct=True),
         ).order_by("name")
         questions = (
             QuizQuestion.objects.select_related("created_by")
@@ -518,4 +522,61 @@ class AnalyticsDashboardView(AdminRequiredMixin, TemplateView):
         context.update(build_analytics_summary())
         return context
 
-        
+
+class CareerContentView(AdminRequiredMixin, View):
+    """Admin page to add, edit, and remove a career's skills and learning resources."""
+
+    template_name = "compass/career_content.html"
+
+    def render_page(self, request, career, skill_formset, resource_formset):
+        return render(
+            request,
+            self.template_name,
+            {
+                "career": career,
+                "skill_formset": skill_formset,
+                "resource_formset": resource_formset,
+            },
+        )
+
+    def fresh_formsets(self, career):
+        return (
+            CareerSkillFormSet(instance=career, prefix="skills"),
+            LearningResourceFormSet(instance=career, prefix="resources"),
+        )
+
+    def get(self, request, pk):
+        career = get_object_or_404(CareerPath, pk=pk)
+        skill_formset, resource_formset = self.fresh_formsets(career)
+        return self.render_page(request, career, skill_formset, resource_formset)
+
+    def post(self, request, pk):
+        career = get_object_or_404(CareerPath, pk=pk)
+        skill_formset = CareerSkillFormSet(
+            request.POST, instance=career, prefix="skills"
+        )
+        resource_formset = LearningResourceFormSet(
+            request.POST, instance=career, prefix="resources"
+        )
+        if skill_formset.is_valid() and resource_formset.is_valid():
+            try:
+                with transaction.atomic():
+                    skill_formset.save()
+                    resource_formset.save()
+            except ProtectedError:
+                messages.error(
+                    request,
+                    "A skill that students already rated cannot be removed. "
+                    "Edit it instead.",
+                )
+                skill_formset, resource_formset = self.fresh_formsets(career)
+                return self.render_page(
+                    request, career, skill_formset, resource_formset
+                )
+            messages.success(
+                request, f'Skills and resources for "{career.name}" saved.'
+            )
+            return redirect("admin_panel")
+
+        messages.error(request, "Please fix the errors below before saving.")
+        return self.render_page(request, career, skill_formset, resource_formset)

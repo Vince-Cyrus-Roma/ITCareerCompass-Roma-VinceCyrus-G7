@@ -20,6 +20,7 @@ from .views import (
     SkillAssessmentResultView,
     SkillAssessmentSelectView,
     SkillAssessmentTakeView,
+    CareerContentView
 )
 
 urlpatterns = [
@@ -27,6 +28,11 @@ urlpatterns = [
     path("admin-panel/", AdminPanelView.as_view(), name="admin_panel"),
     path("analytics/", AnalyticsDashboardView.as_view(), name="analytics_dashboard"),
     path("admin-panel/careers/new/", CareerPathCreateView.as_view(), name="career_create"),
+    path(
+        "admin-panel/careers/<int:pk>/content/",
+        CareerContentView.as_view(),
+        name="career_content"
+    ),
     path(
         "admin-panel/careers/<int:pk>/edit/",
         CareerPathUpdateView.as_view(),

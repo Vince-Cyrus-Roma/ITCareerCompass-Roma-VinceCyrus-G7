@@ -1,7 +1,14 @@
 from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
-from .models import CareerPath, FeedbackSurvey, QuizChoice, QuizQuestion
+from .models import (
+    CareerPath,
+    CareerSkill,
+    FeedbackSurvey,
+    LearningResource,
+    QuizChoice,
+    QuizQuestion,
+)
 
 
 class CareerPathForm(forms.ModelForm):
@@ -258,3 +265,111 @@ class FeedbackSurveyForm(forms.ModelForm):
 
     def clean_comments(self):
         return self.cleaned_data.get("comments", "").strip()
+
+class UniqueValueInlineFormSet(BaseInlineFormSet):
+    """Inline formset that rejects duplicate values (case-insensitive) within a career path."""
+
+    unique_field = "name"
+    unique_message = "Duplicate entries are not allowed."
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        seen = set()
+
+        # Include existing database items for this CareerPath that are not being edited or deleted
+        if self.instance and self.instance.pk:
+            submitted_pks = set()
+            for form in self.forms:
+                data = getattr(form, "cleaned_data", None) or {}
+                obj = data.get("id") or getattr(form, "instance", None)
+                if obj and getattr(obj, "pk", None):
+                    submitted_pks.add(obj.pk)
+
+            qs = self.get_queryset().exclude(pk__in=submitted_pks)
+            for raw_val in qs.values_list(self.unique_field, flat=True):
+                norm = str(raw_val or "").strip().lower()
+                if norm:
+                    seen.add(norm)
+
+        # Check submitted (non-deleted) forms in this formset
+        for form in self.forms:
+            data = getattr(form, "cleaned_data", None)
+            if not data or data.get("DELETE"):
+                continue
+            value = str(data.get(self.unique_field) or "").strip().lower()
+            if not value:
+                continue
+            if value in seen:
+                raise forms.ValidationError(self.unique_message)
+            seen.add(value)
+
+
+class SkillInlineFormSet(UniqueValueInlineFormSet):
+    unique_field = "name"
+    unique_message = "Each skill name must be unique within a career path."
+
+
+class ResourceInlineFormSet(UniqueValueInlineFormSet):
+    unique_field = "url"
+    unique_message = "Each learning resource link must be unique within a career path."
+
+
+class CareerSkillForm(forms.ModelForm):
+    class Meta:
+        model = CareerSkill
+        fields = ["name", "description", "target_level"]
+        widgets = {
+            "name": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Git and version control"}
+            ),
+            "description": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "Short description (optional)"}
+            ),
+            "target_level": forms.NumberInput(
+                attrs={"class": "form-control", "min": 1, "max": 5}
+            ),
+        }
+
+    def clean_name(self):
+        return self.cleaned_data["name"].strip()
+
+
+class LearningResourceForm(forms.ModelForm):
+    class Meta:
+        model = LearningResource
+        fields = ["title", "url", "resource_type", "is_free"]
+        widgets = {
+            "title": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., freeCodeCamp"}
+            ),
+            "url": forms.URLInput(
+                attrs={"class": "form-control", "placeholder": "https://..."}
+            ),
+            "resource_type": forms.Select(attrs={"class": "form-select"}),
+            "is_free": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+    def clean_title(self):
+        return self.cleaned_data["title"].strip()
+
+
+CareerSkillFormSet = inlineformset_factory(
+    CareerPath,
+    CareerSkill,
+    form=CareerSkillForm,
+    formset=SkillInlineFormSet,
+    extra=2,
+    can_delete=True,
+)
+
+LearningResourceFormSet = inlineformset_factory(
+    CareerPath,
+    LearningResource,
+    form=LearningResourceForm,
+    formset=ResourceInlineFormSet,
+    extra=2,
+    can_delete=True,
+)
