@@ -34,12 +34,25 @@
         <a class="navbar-brand" href="{% url 'dashboard' %}"
           >IT Career Compass</a
         >
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
           {% if user.is_authenticated %}
-          <span class="text-light">Hi, {{ user.username }}!</span>
+          <span class="text-light me-1">Hi, {{ user.username }}!</span>
+          <a class="btn btn-outline-info btn-sm" href="{% url 'explore_list' %}"
+            >Explore Careers</a
+          >
           {% if user.is_admin_role %}
+          <a class="btn btn-outline-success btn-sm" href="{% url 'analytics_dashboard' %}"
+            >Analytics</a
+          >
           <a class="btn btn-outline-warning btn-sm" href="{% url 'admin_panel' %}"
             >Admin Panel</a
+          >
+          {% else %}
+          <a class="btn btn-outline-light btn-sm" href="{% url 'skill_select' %}"
+            >Skills Check</a
+          >
+          <a class="btn btn-outline-light btn-sm" href="{% url 'feedback_create' %}"
+            >Feedback</a
           >
           {% endif %}
           <a class="btn btn-outline-light btn-sm" href="{% url 'profile' %}"

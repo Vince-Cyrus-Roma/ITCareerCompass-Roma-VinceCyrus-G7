@@ -10,15 +10,26 @@ from django.views.generic import CreateView, DeleteView, TemplateView, UpdateVie
 
 from accounts.models import CustomUser
 
+from .analytics import build_analytics_summary
 from .forms import (
     CareerPathForm,
+    FeedbackSurveyForm,
     QuizChoiceCreateFormSet,
     QuizChoiceEditFormSet,
     QuizQuestionForm,
     QuizTakeForm,
+    SkillAssessmentForm,
     calculate_career_breakdown
 )
-from .models import CareerPath, QuizAnswer, QuizAttempt, QuizQuestion
+from .models import (
+    CareerPath,
+    FeedbackSurvey,
+    QuizAnswer,
+    QuizAttempt,
+    QuizQuestion,
+    SkillAssessment,
+    SkillRating,
+)
 
 class AdminRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
     def test_func(self):
@@ -41,6 +52,12 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         context["user_attempts"] = user_attempts
         context["latest_attempt"] = user_attempts.first()
         context["attempt_count"] = user_attempts.count()
+        context["skill_assessments"] = SkillAssessment.objects.filter(
+            user=self.request.user
+        ).select_related("career_path")
+        context["feedback_count"] = FeedbackSurvey.objects.filter(
+            user=self.request.user
+        ).count()
         return context
 
 
@@ -204,7 +221,7 @@ class StudentRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
 
     def handle_no_permission(self):
         if self.request.user.is_authenticated:
-            messages.error(self.request, "Only Students can take the quiz.")
+            messages.error(self.request, "Only Students can access this feature.")
             return redirect("dashboard")
         return super().handle_no_permission() 
 
@@ -292,5 +309,213 @@ class QuizAttemptDeleteView(LoginRequiredMixin, DeleteView):
     def form_valid(self, form):
         messages.success(self.request, "Quiz attempt deleted.")
         return super().form_valid(form)
+
+
+class CareerExploreListView(LoginRequiredMixin, TemplateView):
+    template_name = "compass/explore_list.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        careers = CareerPath.objects.prefetch_related("skills", "resources").order_by("name")
+        latest_attempt = (
+            QuizAttempt.objects.filter(user=self.request.user)
+            .select_related("top_career")
+            .first()
+        )
+        context["careers"] = careers
+        context["top_career_id"] = latest_attempt.top_career_id if latest_attempt else None
+        return context
+
+
+class CareerExploreDetailView(LoginRequiredMixin, DetailView):
+    model = CareerPath
+    template_name = "compass/explore_detail.html"
+    context_object_name = "career"
+
+    def get_queryset(self):
+        return CareerPath.objects.prefetch_related("skills", "resources")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["job_roles"] = self.object.get_job_roles_list()
+        context["skills"] = self.object.skills.all()
+        context["resources"] = self.object.resources.all()
+        return context
+
+
+class SkillAssessmentSelectView(StudentRequiredMixin, TemplateView):
+    template_name = "compass/skill_select.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        careers = CareerPath.objects.annotate(
+            skill_count=Count("skills", distinct=True)
+        ).order_by("name")
+        latest_attempt = (
+            QuizAttempt.objects.filter(user=self.request.user)
+            .select_related("top_career")
+            .first()
+        )
+        context["careers"] = careers
+        context["top_career_id"] = latest_attempt.top_career_id if latest_attempt else None
+        return context
+
+
+class SkillAssessmentTakeView(StudentRequiredMixin, View):
+    template_name = "compass/skill_assess.html"
+
+    def get_career_and_skills(self, career_pk):
+        career = get_object_or_404(CareerPath, pk=career_pk)
+        skills = list(career.skills.all())
+        return career, skills
+
+    def get(self, request, career_pk):
+        career, skills = self.get_career_and_skills(career_pk)
+        if not skills:
+            messages.warning(
+                request,
+                f"{career.name} has no skills configured yet. Please choose another career.",
+            )
+            return redirect("skill_select")
+        form = SkillAssessmentForm(skills=skills)
+        return render(
+            request,
+            self.template_name,
+            {"career": career, "form": form},
+        )
+
+    def post(self, request, career_pk):
+        career, skills = self.get_career_and_skills(career_pk)
+        if not skills:
+            messages.warning(
+                request,
+                f"{career.name} has no skills configured yet. Please choose another career.",
+            )
+            return redirect("skill_select")
+
+        form = SkillAssessmentForm(request.POST, skills=skills)
+        if form.is_valid():
+            ratings = form.get_skill_ratings()
+            with transaction.atomic():
+                assessment = SkillAssessment.objects.create(
+                    user=request.user, career_path=career
+                )
+                SkillRating.objects.bulk_create(
+                    [
+                        SkillRating(assessment=assessment, skill=skill, rating=score)
+                        for skill, score in ratings
+                    ]
+                )
+            messages.success(
+                request, f"Skills assessment saved for {career.name}."
+            )
+            return redirect("skill_result", pk=assessment.pk)
+
+        messages.error(request, "Please rate every skill before submitting.")
+        return render(
+            request,
+            self.template_name,
+            {"career": career, "form": form},
+        )
+
+
+class SkillAssessmentResultView(LoginRequiredMixin, DetailView):
+    model = SkillAssessment
+    template_name = "compass/skill_result.html"
+    context_object_name = "assessment"
+
+    def get_queryset(self):
+        qs = SkillAssessment.objects.select_related("user", "career_path").prefetch_related(
+            "career_path__resources"
+        )
+        if self.request.user.is_admin_role:
+            return qs
+        return qs.filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        ratings = list(
+            self.object.ratings.select_related("skill").order_by("skill__id")
+        )
+        skill_rows = []
+        total_rating = 0
+        total_target = 0
+        gap_count = 0
+        for item in ratings:
+            gap = max(0, item.skill.target_level - item.rating)
+            total_rating += item.rating
+            total_target += item.skill.target_level
+            if gap == 0:
+                status = "Met / Exceeded"
+                badge_class = "bg-success"
+            elif gap == 1:
+                status = "Minor Gap"
+                badge_class = "bg-warning text-dark"
+                gap_count += 1
+            else:
+                status = "Needs Focus"
+                badge_class = "bg-danger"
+                gap_count += 1
+            skill_rows.append(
+                {
+                    "skill": item.skill,
+                    "rating": item.rating,
+                    "target_level": item.skill.target_level,
+                    "gap": gap,
+                    "status": status,
+                    "badge_class": badge_class,
+                }
+            )
+        readiness = (
+            min(100, round((total_rating / total_target) * 100, 1))
+            if total_target
+            else 0.0
+        )
+        context["skill_rows"] = skill_rows
+        context["readiness_percent"] = readiness
+        context["gap_count"] = gap_count
+        context["resources"] = self.object.career_path.resources.all()
+        return context
+
+
+class SkillAssessmentDeleteView(LoginRequiredMixin, DeleteView):
+    model = SkillAssessment
+    template_name = "compass/skill_confirm_delete.html"
+    success_url = reverse_lazy("dashboard")
+
+    def get_queryset(self):
+        return SkillAssessment.objects.filter(user=self.request.user)
+
+    def form_valid(self, form):
+        messages.success(self.request, "Skill assessment deleted.")
+        return super().form_valid(form)
+
+
+class FeedbackSurveyCreateView(StudentRequiredMixin, SuccessMessageMixin, CreateView):
+    model = FeedbackSurvey
+    form_class = FeedbackSurveyForm
+    template_name = "compass/feedback_form.html"
+    success_url = reverse_lazy("dashboard")
+    success_message = "Thank you for your feedback!"
+
+    def form_valid(self, form):
+        form.instance.user = self.request.user
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["past_feedback"] = FeedbackSurvey.objects.filter(
+            user=self.request.user
+        )[:5]
+        return context
+
+
+class AnalyticsDashboardView(AdminRequiredMixin, TemplateView):
+    template_name = "compass/analytics_dashboard.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(build_analytics_summary())
+        return context
 
         

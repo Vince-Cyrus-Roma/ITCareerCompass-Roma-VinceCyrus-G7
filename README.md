@@ -5,10 +5,11 @@
 ---
 
 ## Tech Stack
-- **Backend:** Python 3.15, Django 
-- **Database:** PostgreSQL (Supabase) 
-- **Frontend:** Django Templates, Bootstrap 5
-- **Analytics Libraries (installed for upcoming analytics module):** `pandas`, `numpy`
+- **Backend:** Python 3.15, Django
+- **Database:** PostgreSQL (Supabase)
+- **Frontend:** Django Templates, Bootstrap 5, Chart.js
+- **Analytics:** `pandas`, `numpy`
+- **Production Server & Static Files:** `gunicorn`, `whitenoise`
 
 ---
 
@@ -35,6 +36,12 @@
 - **Account Validation:** Required, whitespace-stripped, case-insensitive unique email enforcement on signup and profile updates.
 - **Quiz Integrity & PD2 Fixes:** `on_delete=PROTECT` prevents deleting or removing questions/choices with existing student answers; duplicate choice text per question is rejected; results display all tied top careers; quiz page includes a live progress indicator.
 - **Error Handling:** Custom `403`, `404`, and `500` error templates (active when `DJANGO_DEBUG=False` in `.env`).
+
+### Final Increment Features (Career Exploration, Skills Gap Analysis, Feedback & Analytics)
+- **Career Exploration Module (`/explore/`, `/explore/<id>/`):** Detailed pages for each IT career specialization (**Coding**, **UI/UX Design**, **Networking**, **Cybersecurity**) with descriptions, sample job roles, required skills with target proficiency levels, and free learning resources.
+- **Skills Assessment & Gap Analysis (`/skills/assess/`, `/skills/results/<id>/`):** Students rate their proficiency (1–5) on each required skill for a chosen career, and the system calculates readiness percentage, per-skill gaps against target levels, and recommended free learning resources.
+- **User Feedback Survey (`/feedback/`):** Students submit satisfaction ratings (overall, quiz helpfulness, ease of use) and comments.
+- **Pandas Analytics Dashboard (`/analytics/`):** Admin-only dashboard powered by `pandas` that cleans, groups, and summarizes quiz career preferences, common skill gaps, and feedback survey ratings with interactive Chart.js visualizations.
 
 ---
 
@@ -113,8 +120,14 @@ python manage.py test -v 2
 
 ---
 
-## Planned Features (Upcoming)
-- Career exploration pages (required skills, job roles, learning resources)
-- Skills assessment and skills gap analysis
-- Analytics dashboard using Pandas (career preference statistics and charts)
-- User feedback survey
+## Deployment
+- **Live URL:** `<add your Render deployment URL here>`
+- **Hosting Platform:** Render (Web Service)
+- **Database:** Supabase (Managed PostgreSQL)
+
+### Deployment Steps Followed
+1. Configured `career_compass/settings.py` for production (`DJANGO_DEBUG=False`, `WhiteNoiseMiddleware`, `STATIC_ROOT`, `CSRF_TRUSTED_ORIGINS`, `RENDER_EXTERNAL_HOSTNAME`, and `SECURE_*` cookie/HTTPS settings).
+2. Added `gunicorn` and `whitenoise` to `requirements.txt`.
+3. Provisioned a Render Web Service connected to the `main` branch with build command `pip install -r requirements.txt && python manage.py collectstatic --noinput` and start command `gunicorn career_compass.wsgi:application`.
+4. Set environment variables (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`) on Render.
+5. Applied migrations (`python manage.py migrate`) and seeded starter data (`python manage.py seed_quiz`) against the hosted Supabase PostgreSQL database.

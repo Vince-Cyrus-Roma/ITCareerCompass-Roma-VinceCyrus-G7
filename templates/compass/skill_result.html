@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="mb-1">Skills Gap Analysis: {{ assessment.career_path.name }}</h2>
+    <p class="text-muted mb-0">
+      Completed on {{ assessment.created_at|date:"M d, Y H:i" }}
+      {% if user.is_admin_role %} &middot; Student: {{ assessment.user.username }}{% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if not user.is_admin_role %}
+    <a class="btn btn-outline-success btn-sm" href="{% url 'skill_assess' assessment.career_path.pk %}">
+      Reassess
+    </a>
+    {% endif %}
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'dashboard' %}">Back to dashboard</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card text-center shadow-sm">
+      <div class="card-body">
+        <div class="h3 mb-0 text-primary">{{ readiness_percent }}%</div>
+        <div class="text-muted small">Overall Career Readiness</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card text-center shadow-sm">
+      <div class="card-body">
+        <div class="h3 mb-0">{{ gap_count }}</div>
+        <div class="text-muted small">Skill{{ gap_count|pluralize }} Below Target Level</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h5 mb-3">Skill-by-Skill Comparison</h3>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Skill</th>
+            <th>Your Rating</th>
+            <th>Target Level</th>
+            <th>Gap</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in skill_rows %}
+          <tr>
+            <td class="fw-semibold">{{ row.skill.name }}</td>
+            <td>{{ row.rating }} / 5</td>
+            <td>{{ row.target_level }} / 5</td>
+            <td>{{ row.gap }}</td>
+            <td><span class="badge {{ row.badge_class }}">{{ row.status }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if resources %}
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h3 class="h5 mb-3">Recommended Free Learning Resources for {{ assessment.career_path.name }}</h3>
+    <ul class="list-group list-group-flush">
+      {% for resource in resources %}
+      <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+        <div>
+          <a href="{{ resource.url }}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
+            {{ resource.title }}
+          </a>
+          <span class="badge bg-light text-dark border ms-2">{{ resource.resource_type }}</span>
+        </div>
+        <a href="{{ resource.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+          Open
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

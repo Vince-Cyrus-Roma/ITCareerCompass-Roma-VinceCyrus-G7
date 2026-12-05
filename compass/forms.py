@@ -1,13 +1,13 @@
 from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
-from .models import CareerPath, QuizChoice, QuizQuestion
+from .models import CareerPath, FeedbackSurvey, QuizChoice, QuizQuestion
 
 
 class CareerPathForm(forms.ModelForm):
     class Meta:
         model = CareerPath
-        fields = ["name", "description"]
+        fields = ["name", "description", "job_roles"]
         widgets = {
             "name": forms.TextInput(
                 attrs={"class": "form-control", "placeholder": "e.g., Coding"}
@@ -17,6 +17,13 @@ class CareerPathForm(forms.ModelForm):
                     "class": "form-control",
                     "rows": 3,
                     "placeholder": "Describe the career path and typical focus areas...",
+                }
+            ),
+            "job_roles": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 2,
+                    "placeholder": "Comma-separated roles, e.g., Backend Developer, Full-Stack Engineer",
                 }
             ),
         }
@@ -173,3 +180,81 @@ def calculate_career_breakdown(selected_choices):
         for career in ranked
     ]
     return ranked[0], breakdown
+
+
+SKILL_LEVEL_CHOICES = [
+    ("1", "1 - Beginner"),
+    ("2", "2 - Basic"),
+    ("3", "3 - Intermediate"),
+    ("4", "4 - Proficient"),
+    ("5", "5 - Advanced"),
+]
+
+
+class SkillAssessmentForm(forms.Form):
+    def __init__(self, *args, skills=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.skills = list(skills or [])
+        for skill in self.skills:
+            self.fields[f"skill_{skill.pk}"] = forms.ChoiceField(
+                label=skill.name,
+                help_text=skill.description,
+                choices=SKILL_LEVEL_CHOICES,
+                widget=forms.RadioSelect(attrs={"class": "form-check-input"}),
+                required=True,
+                error_messages={
+                    "required": "Please rate your proficiency for this skill."
+                },
+            )
+
+    def get_skill_ratings(self):
+        return [
+            (skill, int(self.cleaned_data[f"skill_{skill.pk}"]))
+            for skill in self.skills
+        ]
+
+
+RATING_CHOICES = [
+    (5, "5 - Excellent"),
+    (4, "4 - Good"),
+    (3, "3 - Neutral"),
+    (2, "2 - Fair"),
+    (1, "1 - Poor"),
+]
+
+
+class FeedbackSurveyForm(forms.ModelForm):
+    overall_rating = forms.TypedChoiceField(
+        choices=RATING_CHOICES,
+        coerce=int,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Overall satisfaction",
+    )
+    quiz_helpfulness = forms.TypedChoiceField(
+        choices=RATING_CHOICES,
+        coerce=int,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Quiz & career guidance helpfulness",
+    )
+    ease_of_use = forms.TypedChoiceField(
+        choices=RATING_CHOICES,
+        coerce=int,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Ease of use",
+    )
+
+    class Meta:
+        model = FeedbackSurvey
+        fields = ["overall_rating", "quiz_helpfulness", "ease_of_use", "comments"]
+        widgets = {
+            "comments": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                    "placeholder": "Share any suggestions or comments (optional)...",
+                }
+            ),
+        }
+
+    def clean_comments(self):
+        return self.cleaned_data.get("comments", "").strip()
