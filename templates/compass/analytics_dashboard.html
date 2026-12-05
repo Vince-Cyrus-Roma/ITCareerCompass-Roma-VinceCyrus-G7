@@ -31,7 +31,7 @@
     <div class="card text-center shadow-sm">
       <div class="card-body">
         <div class="h4 mb-0">{{ total_surveys }}</div>
-        <div class="text-muted small">Feedback Responses</div>
+        <div class="text-muted small">Student Responses</div>
       </div>
     </div>
   </div>
@@ -181,6 +181,7 @@
         data: {
           labels: data.careers.labels,
           datasets: [{
+            label: "Student Responses",
             data: data.careers.counts,
             backgroundColor: ["#0d6efd", "#198754", "#ffc107", "#dc3545", "#6f42c1", "#0dcaf0"]
           }]

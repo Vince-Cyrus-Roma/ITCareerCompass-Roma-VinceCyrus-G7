@@ -202,6 +202,12 @@ class FeedbackSurvey(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                name="unique_feedback_per_user",
+            )
+        ]
 
     def __str__(self):
         return f"{self.user} - {self.overall_rating}/5 ({self.created_at:%Y-%m-%d})"
