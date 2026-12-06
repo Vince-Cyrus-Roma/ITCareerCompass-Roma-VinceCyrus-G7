@@ -158,6 +158,8 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+STATICFILES_DIRS = [BASE_DIR / "static"]
+
 # WhiteNoise serves the collected static files from the gunicorn process.
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

@@ -1,0 +1,265 @@
+:root {
+  --ink-900: #080d1b;
+  --ink-700: #2c3548;
+  --ink-500: #64748b;
+  --surface-page: #f6f8fb;
+  --surface-card: #ffffff;
+  --border-subtle: #e2e8f0;
+  --accent: #3185f5;
+  --accent-hover: #216fd6;
+  --accent-soft: rgba(49, 133, 245, 0.08);
+  --radius-md: 10px;
+  --radius-sm: 6px;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  background-color: var(--surface-page);
+  color: var(--ink-900);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+
+main.container {
+  flex: 1 0 auto;
+  padding-bottom: 3rem;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--ink-900);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Navbar */
+.app-navbar {
+  background-color: var(--ink-900);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.7rem 0;
+}
+
+.app-navbar .navbar-brand {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 1.05rem;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background-color: var(--accent);
+  display: inline-block;
+}
+
+.nav-pill-link {
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.38rem 0.75rem;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-pill-link:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.nav-pill-link.active {
+  color: #ffffff;
+  background-color: var(--accent);
+}
+
+.role-chip {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+/* Cards */
+.card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 0 1px 2px rgba(8, 13, 27, 0.04) !important;
+}
+
+.card.border-primary {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--accent), 0 4px 12px rgba(49, 133, 245, 0.08) !important;
+}
+
+/* Buttons */
+.btn {
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.95rem;
+}
+
+.btn-sm {
+  font-size: 0.8125rem;
+  padding: 0.32rem 0.7rem;
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-outline-primary {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Forms & Inputs */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+textarea,
+select.form-select {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.925rem;
+  color: var(--ink-900);
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus,
+textarea:focus,
+select.form-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(49, 133, 245, 0.15);
+}
+
+form p {
+  margin-bottom: 1rem;
+}
+
+.helptext {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--ink-500);
+  margin-top: 0.25rem;
+}
+
+/* Clickable Radio Option Rows (Quiz & Skills Assessment) */
+.choice-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.choice-option:hover {
+  border-color: #94a3b8;
+  background-color: #f8fafc;
+}
+
+.choice-option:has(input[type="radio"]:checked) {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.choice-option .form-check-input {
+  margin-left: 0;
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.choice-option .form-check-label {
+  cursor: pointer;
+  width: 100%;
+  font-size: 0.93rem;
+  color: var(--ink-700);
+}
+
+/* Tables */
+.table thead th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-500);
+  border-bottom: 1px solid var(--border-subtle);
+  font-weight: 700;
+}
+
+.table td {
+  border-color: #f1f5f9;
+  font-size: 0.9rem;
+}
+
+/* KPI numbers */
+.kpi-value {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* Progress Bar */
+.progress {
+  background-color: #e2e8f0;
+  border-radius: 999px;
+}
+
+.progress-bar {
+  background-color: var(--accent);
+}
+
+/* Footer */
+.app-footer {
+  border-top: 1px solid var(--border-subtle);
+  background-color: #ffffff;
+  color: var(--ink-500);
+  font-size: 0.82rem;
+  padding: 1rem 0;
+}
+
+/* Top page-navigation progress bar */
+#top-loader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  background-color: var(--accent);
+  z-index: 9999;
+  opacity: 0;
+  transition: width 0.4s ease, opacity 0.2s ease;
+}
