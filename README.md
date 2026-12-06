@@ -121,13 +121,23 @@ python manage.py test -v 2
 ---
 
 ## Deployment
-- **Live URL:** `<add your Render deployment URL here>`
-- **Hosting Platform:** Render (Web Service)
-- **Database:** Supabase (Managed PostgreSQL)
+
+**Live site:** https://itcareercompass-g7.onrender.com
+
+> The site runs on a free Render instance, which sleeps when unused. The first load after a quiet period can take about 50 seconds.
+
+- **Hosting platform:** Render (Web Service, Free instance, Singapore region), deployed from the `main` branch over HTTPS
+- **Database:** Supabase (managed PostgreSQL), using the Session pooler connection
+- **Python version on Render:** 3.14.10 (local development used 3.15)
 
 ### Deployment Steps Followed
-1. Configured `career_compass/settings.py` for production (`DJANGO_DEBUG=False`, `WhiteNoiseMiddleware`, `STATIC_ROOT`, `CSRF_TRUSTED_ORIGINS`, `RENDER_EXTERNAL_HOSTNAME`, and `SECURE_*` cookie/HTTPS settings).
+
+1. Configured `career_compass/settings.py` for production: `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` and the database credentials are read from environment variables; `WhiteNoiseMiddleware` and `STATIC_ROOT` serve static files; secure cookies and the HTTPS redirect turn on when `DEBUG` is off.
 2. Added `gunicorn` and `whitenoise` to `requirements.txt`.
-3. Provisioned a Render Web Service connected to the `main` branch with build command `pip install -r requirements.txt && python manage.py collectstatic --noinput` and start command `gunicorn career_compass.wsgi:application`.
-4. Set environment variables (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`) on Render.
-5. Applied migrations (`python manage.py migrate`) and seeded starter data (`python manage.py seed_quiz`) against the hosted Supabase PostgreSQL database.
+3. Created a Render Web Service connected to the `main` branch with:
+   - **Build command:** `pip install -r requirements.txt && python manage.py collectstatic --no-input && python manage.py migrate`
+   - **Start command:** `gunicorn career_compass.wsgi:application`
+4. Set the environment variables on Render (never committed to the repository): `PYTHON_VERSION`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`.
+5. Migrations are applied to the hosted Supabase database on every deploy by the build command. Starter data was added once with `python manage.py seed_quiz`, which is safe to re-run.
+6. Render redeploys automatically whenever `main` changes. Work is done on branches, merged into `develop` by pull request, then into `main`.
+7. Verified the live site over HTTPS: login, quiz, career exploration, skills assessment, feedback, analytics, and the custom 404 page.
