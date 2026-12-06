@@ -1,3 +1,4 @@
+{% load static %}
 <!doctype html>
 <html lang="en">
   <head>
@@ -219,6 +220,37 @@
         display: block;
         font-size: 0.8rem;
         color: var(--muted);
+      }
+
+      /* ---------- Clickable radio option rows ---------- */
+      .choice-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        padding: 0.65rem 0.85rem;
+        margin-bottom: 0.5rem;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .choice-option:hover {
+        border-color: #cbd5e1;
+        background-color: #f9fafb;
+      }
+      .choice-option:has(input[type="radio"]:checked) {
+        border-color: var(--accent);
+        background-color: rgba(49, 133, 245, 0.07);
+      }
+      .choice-option .form-check-input {
+        margin-left: 0;
+        margin-top: 0.22rem;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+      .choice-option .form-check-label {
+        cursor: pointer;
+        width: 100%;
       }
 
       /* ---------- Tables ---------- */
@@ -466,15 +498,41 @@
         <div class="collapse navbar-collapse" id="mainNavbar">
           <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-1 gap-lg-2 ms-auto mt-3 mt-lg-0">
             {% if user.is_authenticated %}
-            <a class="nav-pill {% if request.resolver_match.url_name == 'explore_list' %}active{% endif %}" href="{% url 'explore_list' %}">Explore Careers</a>
+            {% with url_name=request.resolver_match.url_name %}
+            <a
+              class="nav-pill {% if url_name == 'explore_list' or url_name == 'explore_detail' %}active{% endif %}"
+              href="{% url 'explore_list' %}"
+              >Explore Careers</a
+            >
             {% if user.is_admin_role %}
-            <a class="nav-pill {% if request.resolver_match.url_name == 'analytics_dashboard' %}active{% endif %}" href="{% url 'analytics_dashboard' %}">Analytics</a>
-            <a class="nav-pill {% if request.resolver_match.url_name == 'admin_panel' %}active{% endif %}" href="{% url 'admin_panel' %}">Admin Panel</a>
+            <a
+              class="nav-pill {% if url_name == 'analytics_dashboard' %}active{% endif %}"
+              href="{% url 'analytics_dashboard' %}"
+              >Analytics</a
+            >
+            <a
+              class="nav-pill {% if url_name == 'admin_panel' %}active{% endif %}"
+              href="{% url 'admin_panel' %}"
+              >Admin Panel</a
+            >
             {% else %}
-            <a class="nav-pill {% if request.resolver_match.url_name == 'skill_select' %}active{% endif %}" href="{% url 'skill_select' %}">Skills Check</a>
-            <a class="nav-pill {% if request.resolver_match.url_name == 'feedback_create' %}active{% endif %}" href="{% url 'feedback_create' %}">Feedback</a>
+            <a
+              class="nav-pill {% if url_name == 'skill_select' or url_name == 'skill_assess' or url_name == 'skill_result' %}active{% endif %}"
+              href="{% url 'skill_select' %}"
+              >Skills Check</a
+            >
+            <a
+              class="nav-pill {% if url_name == 'feedback_create' %}active{% endif %}"
+              href="{% url 'feedback_create' %}"
+              >Feedback</a
+            >
             {% endif %}
-            <a class="nav-pill {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'profile' %}">Profile</a>
+            <a
+              class="nav-pill {% if url_name == 'profile' %}active{% endif %}"
+              href="{% url 'profile' %}"
+              >Profile</a
+            >
+            {% endwith %}
             <span class="nav-user d-none d-lg-inline">Hi, {{ user.username }}!</span>
             <form method="post" action="{% url 'logout' %}" class="d-inline" data-no-loader="true">
               {% csrf_token %}

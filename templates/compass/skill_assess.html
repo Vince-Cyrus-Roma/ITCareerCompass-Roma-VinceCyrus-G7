@@ -1,41 +1,45 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="mb-4">
-  <h2 class="mb-1">Skills Assessment: {{ career.name }}</h2>
-  <p class="text-muted mb-0">
-    Rate your current proficiency for each skill from 1 (Beginner) to 5 (Advanced).
-  </p>
-</div>
-
-<form method="post" novalidate>
-  {% csrf_token %}
-  {% for field in form %}
-  <div class="card shadow-sm mb-3">
-    <div class="card-body">
-      <h3 class="h6 mb-1">{{ forloop.counter }}. {{ field.label }}</h3>
-      {% if field.help_text %}
-      <p class="text-muted small mb-2">{{ field.help_text }}</p>
-      {% endif %}
-      <div class="d-flex flex-wrap gap-3 mt-2">
-        {% for radio in field %}
-        <div class="form-check">
-          {{ radio.tag }}
-          <label class="form-check-label" for="{{ radio.id_for_label }}">
-            {{ radio.choice_label }}
-          </label>
-        </div>
-        {% endfor %}
-      </div>
-      {% if field.errors %}
-      <div class="text-danger small mt-2">{{ field.errors.0 }}</div>
-      {% endif %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="mb-4">
+      <h2 class="mb-1">Skills Assessment: {{ career.name }}</h2>
+      <p class="text-muted mb-0">
+        Rate your current proficiency for each skill from 1 (Beginner) to 5 (Advanced).
+      </p>
     </div>
-  </div>
-  {% endfor %}
 
-  <div class="d-flex gap-2 mb-4">
-    <button type="submit" class="btn btn-success">Submit Skills Assessment</button>
-    <a class="btn btn-outline-secondary" href="{% url 'skill_select' %}">Cancel</a>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="card shadow-sm mb-3 {% if field.errors %}border-danger{% endif %}">
+        <div class="card-body">
+          <h3 class="h6 mb-1">{{ forloop.counter }}. {{ field.label }}</h3>
+          {% if field.help_text %}
+          <p class="text-muted small mb-3">{{ field.help_text }}</p>
+          {% endif %}
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            {% for radio in field %}
+            <div class="form-check choice-option mb-0 flex-grow-1">
+              {{ radio.tag }}
+              <label class="form-check-label" for="{{ radio.id_for_label }}">
+                {{ radio.choice_label }}
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+          {% if field.errors %}
+          <div class="text-danger small mt-2">{{ field.errors.0 }}</div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="d-flex gap-2 mb-4">
+        <button type="submit" class="btn btn-success">Submit Skills Assessment</button>
+        <a class="btn btn-outline-secondary" href="{% url 'skill_select' %}">Cancel</a>
+      </div>
+    </form>
   </div>
-</form>
+</div>
 {% endblock %}
